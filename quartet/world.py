@@ -39,8 +39,8 @@ class MotionModel:
 
 
 class World:
-    def __init__(self,path):
-        self.path=Path(path)
+    def __init__(self,path=None):
+        self.path=Path(path) if path is not None else Path(__file__).parent/'data/world.json'
         data=json.loads(self.path.read_text(encoding='utf-8'))
         if data['schema']!=1:
             raise ValueError('Unsupported catalog schema')
@@ -190,7 +190,8 @@ class World:
                 remaining-=touching;pending.extend(touching)
             spawns=[]
             for s in self.maps[map_id]['spawns']:
-                if s['kind'] in ('mob','monster') and any(height(floors[i],s['x']) is not None and abs(height(floors[i],s['x'])-s['y'])<100 for i in group):
+                if (s['kind'] in ('mob','monster') and not s.get('hidden',False) and s.get('mobTime',0)>=0 and
+                        any(height(floors[i],s['x']) is not None and abs(height(floors[i],s['x'])-s['y'])<100 for i in group)):
                     spawns.append(s)
             if spawns:
                 groups.append(dict(id=str(min(group)),floors=group,spawn_count=len(spawns),spawns=spawns))

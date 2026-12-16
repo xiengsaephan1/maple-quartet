@@ -14,3 +14,6 @@ maple-quartet = "quartet.app:main"
 
 [tool.setuptools.packages.find]
 include = ["quartet*"]
+
+[tool.setuptools.package-data]
+quartet = ["data/world.json"]

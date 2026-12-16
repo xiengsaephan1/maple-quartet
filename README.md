@@ -5,6 +5,11 @@ It does not implement the complete level 1–10 milestone or hands-off progressi
 Do not install expecting four characters to train. See [the validation ledger](docs/VALIDATION.md)
 for exact implemented components and missing live gates.
 
+The main branch contains additional current-build readers, navigation, shop
+controls and update work. See [the active implementation record](docs/WORK-IN-PROGRESS.md)
+for live evidence and remaining implementation. These components are not yet
+connected to a complete leveling worker; Start remains disabled.
+
 Independent application, repository, installer and private state. No dependency
 on the existing MapleStory Controller and no shared publisher or update feed.
 Technology: ordinary read-only process memory primitives and a serialized input
@@ -59,8 +64,14 @@ The independent GitHub Actions workflow tests native Windows and Ubuntu, bundles
 CPython with PyInstaller, builds a per-user Windows installer and creates the
 Linux launcher package. Alpha releases are explicitly prereleases. The source
 allowlist in `tools/package.py` excludes local state. Startup auto-update is not
-implemented in alpha.1; download subsequent versions manually until its
-transactional install/relaunch path is validated.
+available in the published alpha.2. The main branch wires versioned startup
+updates, separate broker startup and runtime ZIP packaging. Actual Windows and
+Linux payload staging/version probes preserved test settings and progress;
+production-feed upgrade/relaunch validation remains outstanding.
+
+The main branch includes a [factual installed-client catalog](docs/CATALOG.md).
+Its original game-file hashes must match the running installation before actions.
+It contains geometry and spawn data, not live transit proof or shop prices.
 
 No class/build configuration is required for this diagnostic prerelease because
 it cannot start a live session. A future live release must bind a reviewed build

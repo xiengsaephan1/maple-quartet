@@ -6,11 +6,10 @@ import crypto from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 
 const args=Object.fromEntries(Array.from({length:(process.argv.length-2)/2},(_,i)=>[process.argv[2+i*2],process.argv[3+i*2]]));
-for(const key of ['--module','--data','--catalog','--output'])if(!args[key])throw Error('Required: --module --data --catalog --output');
+for(const key of ['--module','--data','--output'])if(!args[key])throw Error('Required: --module --data --output');
 const {init,WzFile,MapleVersion,PropertyType:T}=await import(pathToFileURL(path.resolve(args['--module'])));
 await init({forceWasm:true});
-const catalog=JSON.parse(fs.readFileSync(args['--catalog'],'utf8'));
-catalog.items=Object.fromEntries(Object.entries(catalog.items).map(([id,item])=>[id,{name:item.name}]));
+const catalog={schema:1,maps:{},items:{}};
 function tree(p){
  if(!p)return null;
  switch(p.getPropertyType()){
@@ -28,7 +27,7 @@ if(file.parseWzFile()!==1)throw Error('Unsupported game data format');
 let count=0,spawns=0;const currentMaps=new Set();
 for(const image of file.getWzDirectory().wzImages()){
  image.parseImage();const id=String(Number(image.getName().replace('.img','')));
- currentMaps.add(id);const record=catalog.maps[id] ||= {id:Number(id),name:'Map '+id};
+ currentMaps.add(id);const record=catalog.maps[id] ||= {id:Number(id),name:'Unknown map '+id,name_status:'unverified_name'};
  const life=tree(image.getFromPath('life'))||{};
  record.spawns=Object.values(life).filter(s=>s&&['m','n'].includes(s.type)).map(s=>({kind:s.type==='m'?'monster':'npc',id:Number(s.id),x:s.x,y:s.cy??s.y,fh:s.fh,rx0:s.rx0,rx1:s.rx1,mobTime:s.mobTime??0,hidden:!!s.hide}));
  record.floors=floors(tree(image.getFromPath('foothold'))).map((f,i)=>({id:String(i),...Object.fromEntries(Object.entries(f).filter(([k])=>['x1','y1','x2','y2','prev','next'].includes(k)))}));
@@ -48,7 +47,7 @@ function readFile(relative,visit){
 }
 readFile('Item/Consume/Consume_000.wz',image=>{
  for(const item of image.wzProperties()){
-  const id=String(Number(item.getName()));const known=catalog.items[id];if(!known)continue;
+  const id=String(Number(item.getName()));const known=(catalog.items[id] ||= {name:'Unknown item '+id,name_status:'unverified_name'});
   const data=tree(item);const spec=data?.spec||{};
   for(const key of ['hp','mp','hpR','mpR'])if(typeof spec[key]==='number')known[key]=spec[key];
  }
@@ -69,14 +68,19 @@ readFile('String/String_000.wz',image=>{
   const data=tree(node);
   const id=String(Number(node.getName()));
   if(/^\d+$/.test(node.getName()) && data && typeof data==='object'){
-   if(category==='Map' && typeof data.mapName==='string' && catalog.maps[id])catalog.maps[id].name=data.mapName;
+   if(category==='Map' && typeof data.mapName==='string' && catalog.maps[id]){catalog.maps[id].name=data.mapName;delete catalog.maps[id].name_status;}
    if(category==='Npc' && typeof data.name==='string')catalog.npcs[id]={name:data.name};
    if(category==='Skill' && typeof data.name==='string')(catalog.skills[id] ||= {}).name=data.name;
-   if(['Cash','Consume','Eqp','Etc','Ins','Pet'].includes(category) && typeof data.name==='string')(catalog.items[id] ||= {}).name=data.name;
+   if(['Cash','Consume','Eqp','Etc','Ins','Pet'].includes(category) && typeof data.name==='string'){const item=(catalog.items[id] ||= {});item.name=data.name;delete item.name_status;}
   }
   for(const child of children)if(child.getPropertyType()===T.SUB)walk(child);
  }
  for(const property of image.wzProperties())if(property.getPropertyType()===T.SUB)walk(property);
 });
+for(const kind of ['maps','items','skills','npcs'])for(const [id,record] of Object.entries(catalog[kind])){
+ if(typeof record.name==='string' && /[\uD800-\uDFFF]/u.test(record.name)){
+  record.name='Unknown '+kind.slice(0,-1)+' '+id;record.name_status='unsupported_encoding';
+ }
+}
 fs.writeFileSync(args['--output'],JSON.stringify(catalog));
 console.log(JSON.stringify({maps:count,spawns,bytes:fs.statSync(args['--output']).size}));

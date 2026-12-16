@@ -96,6 +96,12 @@ def report(image=None):
         result["image"]=pe_fingerprint(image)
     elif os.name!="nt":
         result["game_images"]=[pe_fingerprint(path) for _,path in linux_game_images()]
+    try:
+        from .world import World
+        world=World()
+        result['catalog']=dict(maps=len(world.maps),life_records=sum(len(m['spawns']) for m in world.maps.values()),source_hashes=len(world.sources),live_transit_verified=False)
+    except (OSError,ValueError,KeyError) as error:
+        result['catalog']=dict(status='unavailable',reason=type(error).__name__)
     return result
 
 

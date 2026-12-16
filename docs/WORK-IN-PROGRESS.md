@@ -78,8 +78,11 @@ libwz's WASM build could not open that UNC directory, so `snapshot_data.py`
 creates hash-checked PRIVATE copies of four WZ files for extraction. Raw WZ
 copies must never be published. `extract_world.mjs` exports factual geometry,
 spawn positions, names and numeric recovery effects, plus original source hashes.
-The resulting private/current-catalog.json contains 395 maps and 8994 spawn
-records. It is checked against the live originals before navigation.
+The rebuilt standalone `quartet/data/world.json` contains 395 maps and 8994 spawn
+records. Export now starts empty, so no old item effects, names or requirements
+are inherited. Invalidly encoded names are explicitly Unknown. This factual JSON
+is included in source/package allowlists; raw WZ files remain private. It is
+checked against the live originals before navigation.
 Apple restores 40 HP; current Red Potion data says 100 HP; Lemon restores 150 MP.
 Old local SQLite spawn table was empty. Skill canvas has names/art, not validated
 skill prerequisites/ranks; do not invent those from old MapleStory rules.
@@ -100,10 +103,14 @@ Add the real local UI and automatic Windows-to-WSL worker selection while keepin
 native Ubuntu independent of WSL. Validate the wired updater and build new release artifacts.
 Do not enable unfinished/unverified operations by default.
 
-52 meaningful source tests currently pass locally on Windows. The earlier 49-test
-revision de54c3a passed native Windows 2022 and Ubuntu 22.04 CI, including source
-archive privacy validation. That CI is not a Wine/gameplay validation. CI for the
-new entry-point/update checks, new packaged smoke tests and public-asset
-verification remain for the new version.
+57 meaningful source tests currently pass locally on Windows. Revision 3456e50
+passed 52 tests on native Windows 2022 and Ubuntu 22.04 CI, plus package builds,
+bundled executable smoke checks and Windows installer execution. Both CI artifact
+sets were downloaded and checksummed; archive contents excluded private data.
+Their actual Windows and Linux runtimes passed local updater extraction, version
+probes and activation while preserving test settings/progress. This used verified
+local artifacts, not a production-feed upgrade test. These are research builds;
+no new public release was published. New bundled-catalog checks still need CI.
+CI is not a Wine/gameplay validation.
 Four beginner characters, beginner route, fare/advancement and native Ubuntu/Wine
 live gameplay have not yet been validated.
