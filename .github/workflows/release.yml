@@ -71,6 +71,7 @@ jobs:
         run: |
           mkdir release
           cp artifacts/package-Windows/MapleQuartet-Setup.exe release/
+          cp artifacts/package-Windows/MapleQuartet-Runtime-Windows.zip release/
           cp artifacts/package-Linux/MapleQuartet-Linux.tar.gz release/
           cp artifacts/package-Linux/MapleQuartet-Source.zip release/
           cd release

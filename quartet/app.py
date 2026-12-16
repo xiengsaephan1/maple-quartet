@@ -13,10 +13,26 @@ def main():
     parser.add_argument("--version",action="version",version=VERSION)
     parser.add_argument("--diagnostics",action="store_true")
     parser.add_argument("--image",type=Path)
+    parser.add_argument("--input-broker",type=int,help=argparse.SUPPRESS)
     args=parser.parse_args()
+    if args.input_broker is not None:
+        from .inputs import broker_entry
+        broker_entry(args.input_broker)
+        return
     if args.diagnostics:
         print(json.dumps(report(args.image),indent=2))
         return
+    if getattr(sys,'frozen',False):
+        # Broker/version/diagnostic entry points never run startup updates.
+        # Updated payloads are versioned outside personal settings/progress.
+        from .update import startup
+        import subprocess
+        with Instance(settings_dir()/"update.lock"):
+            target=startup()
+        if target and target.resolve()!=Path(sys.executable).resolve():
+            flags=subprocess.CREATE_NO_WINDOW if sys.platform=='win32' else 0
+            subprocess.Popen([str(target)],creationflags=flags)
+            return
     import tkinter as tk
     from tkinter import ttk
     with Instance(settings_dir()/"controller.lock"):

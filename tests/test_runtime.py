@@ -60,6 +60,11 @@ class Backend:
 
 
 class InputTests(unittest.TestCase):
+    def test_modifier_precedes_character_on_normal_input_backend(self):
+        backend=Backend()
+        command=json.dumps(dict(seq=1,op='hold',keys=['a','Shift_L'],seconds=.1))+'\n'
+        broker_main(1,backend,io.StringIO(command),io.StringIO())
+        self.assertLess(backend.events.index(('Shift_L',True)),backend.events.index(('a',True)))
     def test_parent_eof_releases_keys(self):
         backend=Backend()
         broker_main(1,backend,io.StringIO(json.dumps(dict(seq=1,op='hold',keys=['Left'],seconds=.2))+'\n'),io.StringIO())
@@ -117,6 +122,18 @@ class UpdateTests(unittest.TestCase):
             self.assertEqual(active(root,'0.2.0'),executable.resolve())
             self.assertEqual((root/'settings.json').read_text(),'{"path":"assassin"}')
             self.assertEqual((root/'progress.sqlite').read_bytes(),b'private progression')
+            # Crash after the complete version directory was renamed but before
+            # its active manifest was committed: retry must activate that exact
+            # payload without deleting or overwriting personal state.
+            (root/'application/active.json').unlink()
+            resumed=stage(root,release,download,'Windows',lambda path:path.read_bytes()==b'runtime fixture')
+            self.assertEqual(resumed,executable)
+            self.assertEqual(active(root,'0.2.0'),executable.resolve())
+            # An additional altered dependency is not an identical payload.
+            (executable.parent/'unexpected.dll').write_bytes(b'altered')
+            (root/'application/active.json').unlink()
+            with self.assertRaises(ValueError):stage(root,release,download,'Windows',lambda path:True)
+            self.assertFalse((root/'application/active.json').exists())
 
     def test_corrupt_payload_and_failed_probe_do_not_activate(self):
         release=dict(tag='v0.3.0',asset='asset',checksums='checksums',name='MapleQuartet-Runtime-Windows.zip')

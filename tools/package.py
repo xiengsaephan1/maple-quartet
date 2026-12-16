@@ -22,6 +22,12 @@ def main():
     with zipfile.ZipFile(output/"MapleQuartet-Source.zip","w",zipfile.ZIP_DEFLATED) as archive:
         for path in source_files():
             archive.write(path,"maple-quartet/"+path.relative_to(ROOT).as_posix())
+    runtime=output/'MapleQuartet'
+    if (runtime/'MapleQuartet.exe').is_file():
+        with zipfile.ZipFile(output/'MapleQuartet-Runtime-Windows.zip','w',zipfile.ZIP_DEFLATED) as archive:
+            for path in sorted(runtime.rglob('*')):
+                if path.is_symlink():raise ValueError('Windows runtime contains an unsupported symlink')
+                if path.is_file():archive.write(path,path.relative_to(output).as_posix())
     if (output/"maple-quartet").is_dir():
         with tarfile.open(output/"MapleQuartet-Linux.tar.gz","w:gz") as archive:
             archive.add(output/"maple-quartet",arcname="maple-quartet")

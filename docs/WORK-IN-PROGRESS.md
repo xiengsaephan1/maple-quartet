@@ -29,7 +29,10 @@ required merely to configure the team. User authorized the necessary in-game tes
   It is not connected to the app or enabled for team actions.
 * `update.py`: independent release feed, checksum and archive validation,
   staged runtime probe and versioned activation, preserving external private state.
-  App startup and release runtime ZIP still need wiring and packaged testing.
+  Frozen app startup and Windows runtime ZIP packaging are now wired. Broker,
+  version and diagnostics entry points skip updates. A crash between version
+  directory rename and activation reuses only an identical verified payload.
+  New packaged and end-to-end update validation remain outstanding.
 
 ## Actual live evidence
 
@@ -94,10 +97,13 @@ LD capture/OCR monitoring and alerts exist, but actual prompt interruption and
 audible/flashing alerts need live validation. Finish actual combat,
 progression/economy driver and connect Party transport to the session worker.
 Add the real local UI and automatic Windows-to-WSL worker selection while keeping
-native Ubuntu independent of WSL. Wire updater and build new release artifacts.
+native Ubuntu independent of WSL. Validate the wired updater and build new release artifacts.
 Do not enable unfinished/unverified operations by default.
 
-49 meaningful source tests currently pass on Windows. Native Ubuntu/Windows CI,
-new packaged smoke tests and public-asset verification remain for the new version.
+52 meaningful source tests currently pass locally on Windows. The earlier 49-test
+revision de54c3a passed native Windows 2022 and Ubuntu 22.04 CI, including source
+archive privacy validation. That CI is not a Wine/gameplay validation. CI for the
+new entry-point/update checks, new packaged smoke tests and public-asset
+verification remain for the new version.
 Four beginner characters, beginner route, fare/advancement and native Ubuntu/Wine
 live gameplay have not yet been validated.

@@ -150,6 +150,23 @@ def active(root,current):
     return path
 
 
+def payload_manifest(root):
+    """Compare a complete payload after a crash between rename and activation."""
+    root=Path(root).resolve();result={};size=0
+    for path in root.rglob('*'):
+        name=path.relative_to(root).as_posix()
+        if path.is_symlink():
+            if not path.resolve().is_relative_to(root):raise ValueError('Payload link escaped its version directory')
+            result[name]=('link',os.readlink(path))
+        elif path.is_file():
+            size+=path.stat().st_size
+            if size>MAX_EXPANDED:raise ValueError('Payload exceeds expanded bound')
+            result[name]=('file',hashlib.sha256(path.read_bytes()).hexdigest())
+        elif not path.is_dir():raise ValueError('Unsupported payload entry')
+        if len(result)>20000:raise ValueError('Payload entry count exceeds bound')
+    return result
+
+
 def stage(root,release,download=fetch,system=None,probe=None):
     root=Path(root);system=system or ('Windows' if os.name=='nt' else 'Linux')
     if not TAG.fullmatch(release['tag']):
@@ -178,8 +195,14 @@ def stage(root,release,download=fetch,system=None,probe=None):
         relative=executable.relative_to(temporary/'unpacked').as_posix()
         destination=releases/release['tag']
         if destination.exists():
-            raise ValueError('Update version already staged; inspect incomplete state')
-        os.replace(temporary/'unpacked',destination)
+            # Atomic directory rename can succeed just before activation is
+            # interrupted. Reuse only an exact verified payload; never delete
+            # or overwrite an uncertain existing version or personal files.
+            if (destination.is_symlink() or destination.resolve().parent!=releases.resolve() or
+                    payload_manifest(destination)!=payload_manifest(temporary/'unpacked')):
+                raise ValueError('Existing update payload differs from the verified download')
+        else:
+            os.replace(temporary/'unpacked',destination)
     executable=destination/relative
     atomic_json(root/'application/active.json',dict(version=release['tag'],executable=relative,executable_sha256=hashlib.sha256(executable.read_bytes()).hexdigest(),archive_sha256=expected))
     return executable
