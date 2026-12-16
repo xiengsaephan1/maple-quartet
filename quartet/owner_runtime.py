@@ -255,8 +255,12 @@ class OwnerRuntime(PartyActivity,OwnerFollower):
         self.deadline=time.monotonic()+120
         try:
             for attempt in range(6):
+                p=self.position()
+                if not self.grounded(p):
+                    self.status('Recovering ground before selecting a hunting target')
+                    self.recover_ground();p=self.position()
                 self.objects={m['object'] for m in self.monsters.read()['mobs'] if not m['dead']}
-                choice=self.choose(self.position())
+                choice=self.choose(p)
                 if not choice:return dict(status='no_reachable_target')
                 _,obj,mob,path=choice;self.scheduler.set_target((obj,mob['candidate_mob_id']))
                 try:

@@ -57,6 +57,7 @@ def ocr_runtime():
     candidates=[shutil.which('tesseract')]
     if os.name=='nt':
         candidates.extend([str(Path(os.environ.get('PROGRAMFILES','C:/Program Files'))/'Tesseract-OCR/tesseract.exe')])
+        candidates.append(str(Path(os.environ.get('LOCALAPPDATA',Path.home()/'AppData/Local'))/'Programs/MapleQuartetOCR/tesseract.exe'))
     else:
         candidates.extend([str(Path.home()/'.local/share/maple-ocr/root/usr/bin/tesseract')])
     executable=next((c for c in candidates if c and Path(c).is_file()),None)

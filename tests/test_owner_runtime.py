@@ -67,6 +67,7 @@ class OwnerRuntimeTests(unittest.TestCase):
             runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.inputs=Inputs()
             runtime.monsters=SimpleNamespace(read=lambda:dict(mobs=[dict(object=7,dead=False)]))
             runtime.position=lambda:dict(x=0,y=0)
+            runtime.grounded=lambda p:True
             runtime.choose=lambda p:(0,7,dict(candidate_mob_id=9),[])
             runtime.scheduler=SimpleNamespace(set_target=lambda target:None)
             runtime.client=SimpleNamespace(read=lambda:SimpleNamespace(exp=0,level=1))

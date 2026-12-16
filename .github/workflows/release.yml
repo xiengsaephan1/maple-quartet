@@ -21,7 +21,9 @@ jobs:
       - name: Install packaging dependency
         run: python -m pip install pyinstaller==6.19.0
       - name: Bundle Python and Tk
-        run: python -m PyInstaller --noconfirm --clean --onedir --name MapleQuartet --add-data "quartet/data/world.json:quartet/data" launch.py
+        run: |
+          python tools/build_worker.py
+          python -m PyInstaller --noconfirm --clean --onedir --name MapleQuartet --add-data "quartet/data/world.json:quartet/data" --add-data "build/worker:worker" launch.py
       - name: Smoke-test bundled runtime
         run: |
           python tools/smoke.py
@@ -39,6 +41,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          python tools/fetch_ocr.py
           & 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe' packaging/setup.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
           python tools/package.py
@@ -49,6 +52,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Installed runtime failed' }
           & (Join-Path $testDir 'MapleQuartet.exe') --diagnostics
           if ($LASTEXITCODE -ne 0) { throw 'Installed diagnostics failed' }
+          & (Join-Path $testDir 'MapleQuartet.exe') --check-ocr
+          if ($LASTEXITCODE -ne 0) { throw 'Installed OCR dependency failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: package-${{ runner.os }}
@@ -76,4 +81,4 @@ jobs:
           cp artifacts/package-Linux/MapleQuartet-Source.zip release/
           cd release
           sha256sum MapleQuartet-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.2 — live leveling disabled' --notes 'Research prerelease: tested protocol, transaction and safety core; packaged diagnostics. No complete live adapter, navigation, combat, advancement or startup updater. This is not the level 1–10 milestone. See docs/VALIDATION.md for exact remaining gates.' ./*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.3 — current-map Beginner hunting' --notes 'Go/Stop session for one Beginner on Snail Hunting Ground I (40), verified hunting/loot, identity-bound Assassin AP rule and a target-level stop (max 10). Includes a Windows-hosted Ubuntu/Wine worker option; native Linux requires no WSL. Full island route, supplies, first-job advancement and live four-account coordination remain unfinished. DEX increases require explicit experimental opt-in. See README.md and docs/VALIDATION.md for scope and live evidence.' ./*

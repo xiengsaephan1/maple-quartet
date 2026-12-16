@@ -9,16 +9,31 @@ from .store import settings_dir
 
 
 def main():
-    parser=argparse.ArgumentParser(description="Maple Quartet research prerelease — live automation disabled")
+    parser=argparse.ArgumentParser(description="Maple Quartet — limited current-map Beginner hunting")
     parser.add_argument("--version",action="version",version=VERSION)
     parser.add_argument("--diagnostics",action="store_true")
     parser.add_argument("--image",type=Path)
     parser.add_argument("--input-broker",type=int,help=argparse.SUPPRESS)
+    parser.add_argument("--session-worker",action='store_true',help=argparse.SUPPRESS)
+    parser.add_argument("--check-ocr",action='store_true',help='Verify the required OCR runtime')
     args=parser.parse_args()
     if args.input_broker is not None:
         from .inputs import broker_entry
         broker_entry(args.input_broker)
         return
+    if args.session_worker:
+        from .session import worker_main
+        worker_main();return
+    if args.check_ocr:
+        import subprocess
+        from .vision import ocr_runtime
+        executable,environment=ocr_runtime()
+        value=subprocess.check_output([executable,'--version'],env=environment,text=True,timeout=20,
+                                      creationflags=subprocess.CREATE_NO_WINDOW if sys.platform=='win32' else 0)
+        languages=subprocess.check_output([executable,'--list-langs'],env=environment,text=True,timeout=20,
+                                          creationflags=subprocess.CREATE_NO_WINDOW if sys.platform=='win32' else 0)
+        if 'eng' not in languages.splitlines():raise RuntimeError('OCR English language data is missing')
+        print(json.dumps(dict(available=True,english=True,version=value.splitlines()[0])));return
     if args.diagnostics:
         print(json.dumps(report(args.image),indent=2))
         return
@@ -33,29 +48,9 @@ def main():
             flags=subprocess.CREATE_NO_WINDOW if sys.platform=='win32' else 0
             subprocess.Popen([str(target)],creationflags=flags)
             return
-    import tkinter as tk
-    from tkinter import ttk
     with Instance(settings_dir()/"controller.lock"):
-        root=tk.Tk()
-        root.title("Maple Quartet "+VERSION)
-        root.geometry("740x460")
-        root.minsize(640,400)
-        frame=ttk.Frame(root,padding=24)
-        frame.pack(fill="both",expand=True)
-        ttk.Label(frame,text="Maple Quartet",font=("Segoe UI",22,"bold")).pack(anchor="w")
-        ttk.Label(frame,text="Research prerelease • live leveling unavailable").pack(anchor="w",pady=(4,20))
-        ttk.Label(frame,wraplength=650,text="No complete, validated game adapter is installed. This release cannot move, hunt, shop, allocate points, advance jobs or coordinate live accounts. Its protocol and transaction core can be tested independently.").pack(anchor="w")
-        output=tk.Text(frame,height=10,wrap="word")
-        output.pack(fill="both",expand=True,pady=16)
-        def diagnose():
-            output.delete("1.0","end")
-            output.insert("end",json.dumps(report(),indent=2))
-        controls=ttk.Frame(frame)
-        controls.pack(fill="x")
-        ttk.Button(controls,text="Run read-only diagnostics",command=diagnose).pack(side="left")
-        ttk.Button(controls,text="Start leveling — unavailable",state="disabled").pack(side="left",padx=8)
-        ttk.Button(controls,text="Stop / Close",command=root.destroy).pack(side="right")
-        root.mainloop()
+        from .desktop import launch
+        launch()
 
 
 if __name__=="__main__":

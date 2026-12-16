@@ -5,7 +5,7 @@ import tarfile
 import zipfile
 
 ROOT=Path(__file__).resolve().parent.parent
-TOP={"README.md","LICENSE","pyproject.toml","launch.py",".gitignore","quartet/data/world.json","quartet/owner/owner-source.json"}
+TOP={"README.md","LICENSE","pyproject.toml","launch.py","worker_entry.py",".gitignore","quartet/data/world.json","quartet/owner/owner-source.json"}
 FOLDERS={"quartet","tests","tools","docs","packaging",".github"}
 SUFFIXES={".py",".mjs",".md",".toml",".iss",".sh",".yml"}
 

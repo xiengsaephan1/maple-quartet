@@ -6,6 +6,10 @@ from quartet.app import main
 
 
 class EntrypointTests(unittest.TestCase):
+    def test_packaged_session_worker_routes_before_updater_or_gui(self):
+        with patch.object(sys,'argv',['MapleQuartet','--session-worker']),patch.object(sys,'frozen',True,create=True),patch('quartet.session.worker_main') as worker,patch('quartet.update.startup') as update:
+            main();worker.assert_called_once_with();update.assert_not_called()
+
     def test_packaged_broker_routes_before_updater_or_gui(self):
         with patch.object(sys,'argv',['MapleQuartet','--input-broker','123']),patch.object(sys,'frozen',True,create=True),patch('quartet.inputs.broker_entry') as broker,patch('quartet.update.startup') as update:
             main();broker.assert_called_once_with(123);update.assert_not_called()

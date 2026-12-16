@@ -3,6 +3,14 @@
 The task remains the original complete four-PC level 1–10 milestone, followed
 eventually by level 30. Do not call the published alpha.2 a completed controller.
 
+Alpha.3 adds an actual Go/Stop desktop and serialized session worker for one
+Beginner on map 40, with target-level stop (at most 10), automatic AP, pickup,
+checkpointing and LD monitoring. A desktop Go run recovered from a ladder,
+hunted to its selected next-level target, allocated the new AP and stopped.
+The Stop control released input and position remained stable afterward.
+Native Windows gameplay, native Ubuntu gameplay and the complete island/team
+progression milestone remain unvalidated or unfinished. See VALIDATION.md.
+
 AP update: `ap.py` now provides reviewed, immutable, identity-bound Assassin AP
 allocation (DEX target = character level; remaining points to LUK). Normal
 mouse inputs, typed hovered-control checks, durable requests, stat readback and
@@ -55,7 +63,7 @@ excluded from source/release packages. No AP/SP allocation, key setting change
 or job change occurred. A pickup travel timeout was observed; objective timeouts
 are now distinct from Stop/LD interruptions, allowing bounded recovery.
 
-Current local suite: 99 tests (including AP journaling/build rules, owner bridge, loading reconciliation,
+Current local suite: 104 tests (including session/entry-point lifecycle, AP journaling/build rules, owner bridge, loading reconciliation,
 input lease, monster read retry, identity and debugger-status regressions).
 Native Ubuntu gameplay and four simultaneous accounts remain unvalidated.
 
