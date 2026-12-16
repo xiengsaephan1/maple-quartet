@@ -1,0 +1,78 @@
+name: Test and package independent prerelease
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  package:
+    strategy:
+      matrix:
+        os: [windows-2022, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test source
+        run: python -m unittest discover -s tests -v
+      - name: Install packaging dependency
+        run: python -m pip install pyinstaller==6.19.0
+      - name: Bundle Python and Tk
+        run: python -m PyInstaller --noconfirm --clean --onedir --name MapleQuartet launch.py
+      - name: Smoke-test bundled runtime
+        run: |
+          python tools/smoke.py
+      - name: Linux launcher and package
+        if: runner.os == 'Linux'
+        run: |
+          mv dist/MapleQuartet dist/maple-quartet
+          cp packaging/maple-quartet.sh dist/maple-quartet/maple-quartet
+          cp packaging/install-dependencies.sh dist/maple-quartet/
+          cp README.md LICENSE docs/VALIDATION.md dist/maple-quartet/
+          chmod +x dist/maple-quartet/maple-quartet dist/maple-quartet/install-dependencies.sh
+          python tools/package.py
+          tar -tzf dist/MapleQuartet-Linux.tar.gz | head -20 || true
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe' packaging/setup.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
+          python tools/package.py
+          $testDir = Join-Path $env:RUNNER_TEMP 'quartet-install-test'
+          $installer = Start-Process dist/MapleQuartet-Setup.exe -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="' + $testDir + '"')) -WindowStyle Hidden -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw 'Installer smoke test failed' }
+          & (Join-Path $testDir 'MapleQuartet.exe') --version
+          if ($LASTEXITCODE -ne 0) { throw 'Installed runtime failed' }
+          & (Join-Path $testDir 'MapleQuartet.exe') --diagnostics
+          if ($LASTEXITCODE -ne 0) { throw 'Installed diagnostics failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            dist/*.exe
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS.txt
+  publish:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: package
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish explicit research prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir release
+          cp artifacts/package-Windows/MapleQuartet-Setup.exe release/
+          cp artifacts/package-Linux/MapleQuartet-Linux.tar.gz release/
+          cp artifacts/package-Linux/MapleQuartet-Source.zip release/
+          cd release
+          sha256sum MapleQuartet-* > SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.1 — live leveling disabled' --notes 'Research prerelease: tested protocol, transaction and safety core; packaged diagnostics. No complete live adapter, navigation, combat, advancement or startup updater. This is not the level 1–10 milestone. See docs/VALIDATION.md for exact remaining gates.' ./*
