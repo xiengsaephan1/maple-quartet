@@ -10,6 +10,8 @@ import zipfile
 from quartet.memory import Changed, secure_int, secure_long, secure_short, ror
 from quartet.update import extract, release_info, stage, active, version
 from quartet.inputs import broker_main
+from quartet.inputs import X11Input
+from unittest.mock import MagicMock,patch
 
 
 def encode_integer(value,seed=0x18592345):
@@ -60,6 +62,21 @@ class Backend:
 
 
 class InputTests(unittest.TestCase):
+    def test_wine_keyboard_receiver_gets_keys_with_modifier_state(self):
+        backend=X11Input.__new__(X11Input)
+        backend.x=MagicMock();backend.x.XKeysymToKeycode.return_value=38
+        backend.display=1;backend.keyboard_window=200;backend.keys_down={'Shift_L'}
+        with patch('quartet.owner.background_input.send_key') as send:
+            backend.key('a',True)
+        send.assert_called_once_with(backend.x,1,200,38,True,1)
+        self.assertIn('a',backend.keys_down)
+
+    def test_focus_selects_the_wine_keyboard_child(self):
+        backend=X11Input.__new__(X11Input);backend.x=MagicMock()
+        backend.display=1;backend.window=100;backend.keyboard_window=200;backend.ready=lambda:True
+        backend.focus()
+        backend.x.XSetInputFocus.assert_called_once_with(1,200,2,0)
+
     def test_modifier_precedes_character_on_normal_input_backend(self):
         backend=Backend()
         command=json.dumps(dict(seq=1,op='hold',keys=['a','Shift_L'],seconds=.1))+'\n'

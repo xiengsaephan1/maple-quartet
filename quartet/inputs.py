@@ -179,6 +179,11 @@ class X11Input:
             self.close()
             raise RuntimeError('X11 target/client process is ambiguous')
         self.window=found[0]
+        # Reuse the owner's Wine child-window discovery. Raw movement may work
+        # with focus on the title window while ordinary keyboard actions do not.
+        from .owner.background_input import keyboard_window
+        self.keyboard_window=keyboard_window(x,self.display,self.window)
+        self.keys_down=set()
 
     def children(self,window):
         root,parent=ctypes.c_ulong(),ctypes.c_ulong();count=ctypes.c_uint();children=ctypes.POINTER(ctypes.c_ulong)()
@@ -191,7 +196,7 @@ class X11Input:
                 self.x.XFree(children)
 
     def focus(self):
-        self.x.XSetInputFocus(self.display,self.window,2,0)
+        self.x.XSetInputFocus(self.display,self.keyboard_window,2,0)
         self.x.XFlush(self.display)
         if not self.ready():
             raise RuntimeError('Game did not acquire foreground focus')
@@ -214,9 +219,13 @@ class X11Input:
         if name not in KEYS:
             raise ValueError('Unsupported keyboard binding')
         code=self.x.XKeysymToKeycode(self.display,self.x.XStringToKeysym(name.encode()))
-        if not code or not self.xt.XTestFakeKeyEvent(self.display,code,int(down),0):
-            raise RuntimeError('Normal X11 key input rejected')
-        self.x.XFlush(self.display)
+        if not code:raise RuntimeError('Normal X11 key binding unavailable')
+        from .owner.background_input import send_key
+        active=self.keys_down|({name} if not down else set())
+        state=sum(mask for key,mask in (('Shift_L',1),('Control_L',4),('Alt_L',8)) if key in active)
+        send_key(self.x,self.display,self.keyboard_window,code,down,state)
+        if down:self.keys_down.add(name)
+        else:self.keys_down.discard(name)
 
     def click(self,x,y):
         left,top=ctypes.c_int(),ctypes.c_int();child=ctypes.c_ulong()

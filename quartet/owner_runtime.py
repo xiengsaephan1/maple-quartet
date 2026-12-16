@@ -14,7 +14,8 @@ from .client import Client
 from .memory import Changed
 from .monsters import Monsters
 from .world import World
-from .integrity import require_untraced
+from .integrity import require_untraced,ExternalDebugger
+from .safety import ObservationUnavailable
 from .owner.follower import OwnerFollower,RoutePending
 from .owner.engine import MotionFailed
 from .owner.chase import Chase
@@ -26,6 +27,7 @@ from .owner.portal import PartyActivity,MapConfirmationFailed
 
 
 class MapChanged(RuntimeError):pass
+class ObjectiveTimeout(TimeoutError):pass
 
 
 def owner_map(record):
@@ -49,7 +51,7 @@ class LeasedOwnerInputs:
         names=list(action.get('keys',()))
         key=action.get('tap_key') or (action.get('attack_key') or self.basic_key if action.get('attack') else None)
         if key:
-            if key=='a':raise RuntimeError('Class-skill binding is not enabled for this Beginner adapter')
+            if key=='a' and self.basic_key!='a':raise RuntimeError('Class-skill binding is not enabled for this Beginner adapter')
             self.broker.hold(names+[key],.08);self.broker.release();self.guard()
         if names:self.broker.request('hold',keys=names,seconds=.20)
         else:self.broker.release()
@@ -60,21 +62,26 @@ class LeasedOwnerInputs:
 
 
 class OwnerRuntime(PartyActivity,OwnerFollower):
-    def __init__(self,client,broker,world=None,check=lambda:None,cancel=None,status=lambda v:None):
+    def __init__(self,client,broker,world=None,check=lambda:None,cancel=None,status=lambda v:None,external_debugger_test=False,basic_key='Control_L'):
         self.client=client;self.world=world or World();self.portal_world=self.world.maps;self.check=check
         self.cancel_event=cancel or threading.Event();self.status_callback=status
         initial=client.read();self.identity=initial.identity;self.process_token=initial.epoch[:2]
         self.reader=client.process;self.base=self.reader.base;self.actor=initial.epoch[2]
-        require_untraced(self.reader)
+        self.external_debugger_test=bool(external_debugger_test)
+        self.check_integrity()
         self.args=SimpleNamespace(live=True,jump_height=78,jump_distance=120,no_movement_learning=True,
             navigation_jumps=False,stay_on_platform=False,attack_shape='Melee',hunting_style='Auto',
             reach=75,min_reach=0,efficient_targeting=False,warrior_attack_up=12,warrior_attack_down=12)
-        self.inputs=LeasedOwnerInputs(broker,self.guard)
+        from .inputs import KEYS
+        if basic_key not in KEYS or basic_key in {'Left','Right','Up','Down','space','Return','Escape'}:
+            raise ValueError('A distinct configured basic-attack binding is required')
+        self.inputs=LeasedOwnerInputs(broker,self.guard,basic_key)
         self.combat=Chase(reach=75,cooldown=.8)
         self.scheduler=InputScheduler(self.inputs,pause=.1)
         self.hunting_style=SimpleNamespace(enabled=False)
         self.warrior_skills=SimpleNamespace(rush_followup=False)
-        self.report=dict(moves=[],positions=[],attacks=[],attack_inputs=0)
+        self.report=dict(moves=[],positions=[],attacks=[],attack_inputs=0,external_debugger_test=self.external_debugger_test,
+                         normal_damage_economy_validated=False,basic_key=basic_key)
         self.hunting_area=None;self.platform_returning=False;self.movement_learning=None
         self.pending_jump_learning=None;self.movement_attempt=None;self.pending_target=None
         self.monster_tactics=None;self.monster_reader=None;self.engaged=None;self.cycle_target=None
@@ -91,16 +98,31 @@ class OwnerRuntime(PartyActivity,OwnerFollower):
         self.prepare()
 
     def guard(self):
-        if self.cancel_event.is_set() or time.monotonic()>self.deadline:
-            self.inputs.release();raise InterruptedError('Standalone movement/combat stopped or timed out')
-        try:require_untraced(self.reader)
+        if self.cancel_event.is_set():
+            self.inputs.release();raise InterruptedError('Standalone movement/combat stopped')
+        if time.monotonic()>self.deadline:
+            self.inputs.release();raise ObjectiveTimeout('Standalone movement/combat objective timed out')
+        try:self.check_integrity()
         except BaseException:
             self.inputs.release();raise
-        self.check()
+        until=time.monotonic()+6
+        while True:
+            try:self.check();break
+            except ObservationUnavailable:
+                self.inputs.release()
+                if self.cancel_event.is_set() or time.monotonic()>min(until,self.deadline):raise
+                self.cancel_event.wait(.1)
         state=self.client.read()
         if state.identity!=self.identity or state.epoch[:2]!=self.process_token:
             self.inputs.release();raise InterruptedError('Configured character or process changed')
         return state
+
+    def check_integrity(self):
+        try:require_untraced(self.reader)
+        except ExternalDebugger:
+            if not self.external_debugger_test:raise
+            # Explicit supervised test mode only. Never attaches, detaches or
+            # interacts with the debugger. Damage/economy evidence is excluded.
 
     def prepare(self):
         observed=self.world.identify(self.client);self.map_id=observed['map_id']
@@ -134,7 +156,9 @@ class OwnerRuntime(PartyActivity,OwnerFollower):
         sent=self.scheduler.dispatch(time.monotonic(),animation)
         if sent:self.scheduler.released_attack(time.monotonic())
         self.last_attack_sent=bool(attack and sent)
-        if self.last_attack_sent:self.combat.last_attack=time.monotonic()
+        if self.last_attack_sent:
+            self.combat.last_attack=time.monotonic()
+            if self.scheduler.last_key is None:self.scheduler.last_key=self.inputs.basic_key
         direction='Right' if 'Right' in names else 'Left' if 'Left' in names else None
         if direction:
             if self.phase=='combat' and (animation is None or animation.action!=-1):self.combat.facing=None
@@ -238,8 +262,15 @@ class OwnerRuntime(PartyActivity,OwnerFollower):
                 try:
                     if path:self.follow(path,combat=True)
                     before=self.client.read();outcome=self.fight_target(obj,mob);self.inputs.release()
-                    after=self.client.read()
-                    return dict(status=outcome,exp_before=before.exp,exp_after=after.exp,level_before=before.level,level_after=after.level,hp=after.hp)
+                    after=self.guard();until=time.monotonic()+1.5
+                    if outcome=='lifecycle/death marker observed':
+                        while after.exp==before.exp and after.level==before.level and time.monotonic()<until:
+                            self.wait(.05);after=self.guard()
+                    verified=bool(outcome=='lifecycle/death marker observed' and
+                                  (after.exp>before.exp or after.level>before.level))
+                    return dict(status=outcome,kill_verified=verified,exp_before=before.exp,exp_after=after.exp,
+                                level_before=before.level,level_after=after.level,hp=after.hp,
+                                normal_damage_economy_validated=False)
                 except (MotionFailed,Changed) as error:
                     self.inputs.release();self.route_cache.clear()
                     self.target_retry_until[obj,mob['candidate_mob_id']]=time.monotonic()+20
@@ -247,3 +278,24 @@ class OwnerRuntime(PartyActivity,OwnerFollower):
                     self.wait(.15)
             raise MotionFailed('Combat approach recovery exhausted')
         finally:self.inputs.release();self.deadline=math.inf
+
+    def pickup_at(self,point,pickup_key='z'):
+        """Visit an observed kill location and reconcile normal pickup inputs.
+
+        Reaching the location is not evidence of collecting a drop. Only the
+        inventory and money deltas below establish pickup results.
+        """
+        from .inventory import Inventory,totals
+        from .inputs import KEYS
+        if pickup_key not in KEYS or pickup_key in {'Left','Right','Up','Down','space','Return','Escape'}:
+            raise ValueError('A distinct configured pickup binding is required')
+        before=self.guard();before_items=totals(Inventory(self.client).read())
+        try:
+            self.go_to(point,seconds=20)
+            for _ in range(8):
+                self.guard();self.inputs.broker.tap(pickup_key,.06);self.wait(.12)
+            after=self.guard();after_items=totals(Inventory(self.client).read())
+            return dict(mesos_delta=after.mesos-before.mesos,
+                        item_deltas={str(k):after_items.get(k,0)-before_items.get(k,0)
+                                     for k in set(before_items)|set(after_items) if after_items.get(k,0)!=before_items.get(k,0)})
+        finally:self.inputs.release()

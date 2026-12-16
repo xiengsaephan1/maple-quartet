@@ -11,7 +11,7 @@ import hashlib
 import json
 from pathlib import Path
 
-MODULES=('hunt_patrol','hunt_windows','hunt_motion','rope_routes','rope_input','hunt_stability','spell_targeting','input_scheduler','area_geometry','rope_navigation')
+MODULES=('hunt_patrol','hunt_windows','hunt_motion','rope_routes','rope_input','hunt_stability','spell_targeting','input_scheduler','area_geometry','rope_navigation','background_input')
 METHODS={'settle','walk','pulse','run_to_launch','approach_transition','flow_walkoff','grab_rope','use_portal','shift_for_drop','drop_to','dismount_rope_top','finish_climb','climb_and_jump_sideways','transfer_ropes','jump_to','jump_to_landing','execute','follow','vertical_launch','live_launch','live_drop','recover_rope_transfer','recover_ground','fight_target','immediate_melee_range','spell_target_in_range','target_in_attack_range','local_spell_goal','platform_target_allowed'}
 BRIDGE={'__init__','position','tick','keys','checkpoint','mob','navigation_opportunity','refresh_monster_combat','record_movement','movement_context','jump_learning_plan','target_jump_pending','selection_region','routing_map','save','status','check_platform_home','refresh_player_stats','discover','choose','platform_keys','aoe_choice','warrior_skill_choice','inspect_current_map'}
 METHODS.update({'choose','path','routing_map','selection_region','movement_context','record_movement','jump_learning_plan'})

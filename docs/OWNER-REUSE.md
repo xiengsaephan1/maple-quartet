@@ -19,6 +19,11 @@ this application's settings directory. The original application's publisher,
 updater, input workers, memory writers, profiles, learned routes and logs are
 excluded. The standalone process does not depend on the original checkout.
 
+Wine keyboard receiver discovery and normal window-addressed keyboard events
+also reuse `background_input.py`. The serialized standalone broker retains its
+foreground checks, short leases and key release on EOF. No debugger or injected
+input transport is used by Maple Quartet.
+
 Only Beginner basic combat is enabled in this adapter. Requested first-job
 class skills and full progression are not yet validated or enabled. A port and
 passing simulation tests alone do not establish live support.

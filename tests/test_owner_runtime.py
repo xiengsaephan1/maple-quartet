@@ -2,15 +2,17 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 import threading
+import itertools
 import unittest
 from unittest.mock import patch
 
 from quartet.memory import Changed
-from quartet.owner_runtime import OwnerRuntime,LeasedOwnerInputs,owner_map
+from quartet.owner_runtime import OwnerRuntime,LeasedOwnerInputs,owner_map,ObjectiveTimeout
 from quartet.owner.engine import same_identity
 from quartet.owner.rope_input import grab_keys
 from quartet.owner.portal import PartyActivity
 from quartet.world import World
+from quartet.integrity import ExternalDebugger
 
 
 class Inputs:
@@ -41,6 +43,46 @@ class OwnerRuntimeTests(unittest.TestCase):
         inputs.apply(dict(keys=['Left'],attack=True))
         self.assertEqual(broker.events[0],('hold',['Left','Control_L'],.08))
         self.assertEqual(broker.events[-1],('hold',dict(keys=['Left'],seconds=.2)))
+
+    def test_beginner_basic_a_binding_is_not_treated_as_a_class_skill(self):
+        broker=Inputs();inputs=LeasedOwnerInputs(broker,lambda:None,basic_key='a')
+        inputs.apply(dict(keys=[],attack=True))
+        self.assertEqual(broker.events[0],('hold',['a'],.08))
+
+    def test_external_debugger_remains_blocked_by_default(self):
+        runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.reader=None;runtime.external_debugger_test=False
+        with patch('quartet.owner_runtime.require_untraced',side_effect=ExternalDebugger('attached')):
+            with self.assertRaises(ExternalDebugger):runtime.check_integrity()
+
+    def test_explicit_external_debugger_test_does_not_attach_or_detach(self):
+        runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.reader=None;runtime.external_debugger_test=True
+        with patch('quartet.owner_runtime.require_untraced',side_effect=ExternalDebugger('attached')) as check:
+            runtime.check_integrity()
+        check.assert_called_once_with(None)
+
+    def test_kill_requires_lifecycle_and_progress_readback(self):
+        for outcome,exp,expected in [('lifecycle/death marker observed',2,True),
+                                     ('lifecycle/death marker observed',0,False),
+                                     ('tracking lost; kill unconfirmed',2,False)]:
+            runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.inputs=Inputs()
+            runtime.monsters=SimpleNamespace(read=lambda:dict(mobs=[dict(object=7,dead=False)]))
+            runtime.position=lambda:dict(x=0,y=0)
+            runtime.choose=lambda p:(0,7,dict(candidate_mob_id=9),[])
+            runtime.scheduler=SimpleNamespace(set_target=lambda target:None)
+            runtime.client=SimpleNamespace(read=lambda:SimpleNamespace(exp=0,level=1))
+            runtime.guard=lambda:SimpleNamespace(exp=exp,level=1,hp=50)
+            runtime.fight_target=lambda *args:outcome
+            with patch('quartet.owner_runtime.time.monotonic',side_effect=itertools.count(0,10)):
+                result=runtime.fight_one()
+            self.assertEqual(result['kill_verified'],expected)
+            self.assertEqual(runtime.inputs.events[-1],('release',))
+
+    def test_stop_and_objective_timeout_are_distinct(self):
+        runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.inputs=Inputs()
+        runtime.cancel_event=threading.Event();runtime.deadline=0
+        with self.assertRaises(ObjectiveTimeout):runtime.guard()
+        runtime.cancel_event.set()
+        with self.assertRaises(InterruptedError):runtime.guard()
 
     def test_loading_during_portal_does_not_replay_input(self):
         runtime=OwnerRuntime.__new__(OwnerRuntime);runtime.inputs=Inputs()

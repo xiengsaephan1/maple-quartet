@@ -22,19 +22,32 @@ Live Beginner evidence: the original engine traversed map 30 to the high eastern
 exit at approximately (1429.5, -925), including ropes and jumps. HP remained 50.
 The portal loaded map 40, verified by geometry and its monster pool. A loading
 read interrupted the portal harness after entry; destination reconciliation was
-then added and regression-tested. Combat approached Snails and submitted basic
-attack inputs, but neither monster HP loss nor EXP gain was verified. Scheduler
-start timeouts show the submitted attack inputs did not establish attacks.
+then added and regression-tested. The initial Ctrl-based combat attempt approached
+Snails and submitted inputs, but neither monster HP loss nor EXP gain was
+verified. Scheduler start timeouts showed those inputs did not establish attacks;
+the later A-binding test below resolved that mismatch.
 
-Live validation is currently blocked: `/proc` confirmed an external debugger
+The first combat attempt was blocked: `/proc` confirmed an external debugger
 attached to the game, and its process uses the original controller's Always-MISS
 mode. No external worker was stopped or altered. A read-only preflight now refuses
-OwnerRuntime actions while a debugger is attached, on Linux and Windows.
-Earlier unchanged-HP results cannot establish normal damage/potion economics.
-Normal attack binding/animation, damage, kills and EXP need a clean game session.
-The new Beginner has not received AP/SP allocations or a job change.
+OwnerRuntime actions by default while a debugger is attached, on Linux and
+Windows. The user subsequently directed leaving Auto-MISS active for attack
+tests. An explicit `external_debugger_test` constructor option permits those
+supervised tests and labels their reports as unsuitable for normal damage and
+potion-economy validation. Maple Quartet never attaches, detaches or modifies
+that debugger or its owning application.
 
-Current local suite: 80 tests (including owner bridge, loading reconciliation,
+Further live evidence: the test character's basic-attack binding differed from
+the old saved controller profile. Using the actual binding produced an attack
+animation; the reused hunter then verified monster HP reduction, its death
+marker and EXP gain. Repeated hunting verified a level-up, EXP wrapping and AP
+readback. Normal pickup inputs were reconciled against money and inventory.
+Detailed character progress and inventory snapshots remain private and are
+excluded from source/release packages. No AP/SP allocation, key setting change
+or job change occurred. A pickup travel timeout was observed; objective timeouts
+are now distinct from Stop/LD interruptions, allowing bounded recovery.
+
+Current local suite: 87 tests (including owner bridge, loading reconciliation,
 input lease, monster read retry, identity and debugger-status regressions).
 Native Ubuntu gameplay and four simultaneous accounts remain unvalidated.
 
