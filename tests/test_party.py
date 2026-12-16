@@ -40,7 +40,7 @@ class PartyTests(unittest.TestCase):
         self.assertEqual(leader.peers['d'].run,restarted.run)
 
     def test_fragments_duplicate_delay_reordering_and_conflict(self):
-        body={'op':'state','data':list(range(300))}
+        body={'op':'state','data':list(range(100))}
         encoded=frames(body,'123456789abc')
         self.assertGreater(len(encoded),1)
         a=Assembler();result=None

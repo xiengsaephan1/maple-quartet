@@ -27,6 +27,7 @@ class Store:
             PRIMARY KEY(session,sender));
           CREATE TABLE IF NOT EXISTS action_steps(action TEXT, step TEXT, phase TEXT NOT NULL,
             PRIMARY KEY(action,step));
+          CREATE TABLE IF NOT EXISTS chat_drafts(character TEXT PRIMARY KEY, text TEXT NOT NULL, phase TEXT NOT NULL);
         ''')
         if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(actions)')}:
             self.db.execute("ALTER TABLE actions ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
@@ -36,6 +37,20 @@ class Store:
         if old and old[0] != build:
             raise ValueError("Configured build is immutable for this character; explicit migration required")
         self.db.execute("INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)", (character, build, json.dumps(value)))
+
+    def chat_draft(self,character):
+        row=self.db.execute('SELECT text,phase FROM chat_drafts WHERE character=?',(character,)).fetchone()
+        return None if row is None else dict(text=row[0],phase=row[1])
+
+    def prepare_chat(self,character,text):
+        self.db.execute("INSERT INTO chat_drafts VALUES(?,?,'typing')",(character,text))
+
+    def submit_chat(self,character):
+        if self.db.execute("UPDATE chat_drafts SET phase='uncertain' WHERE character=? AND phase='typing'",(character,)).rowcount!=1:
+            raise RuntimeError('Chat submission already attempted or not prepared')
+
+    def clear_chat(self,character):
+        self.db.execute('DELETE FROM chat_drafts WHERE character=?',(character,))
 
     def load(self, character):
         row = self.db.execute("SELECT build,value FROM checkpoints WHERE character=?", (character,)).fetchone()

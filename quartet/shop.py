@@ -53,8 +53,13 @@ class Shop:
         npc=p.u32(obj+0x314)
         buy,sell=self.array(obj,0x340),self.array(obj,0x360)
         selected,top,price,sell_selected=[struct.unpack('<i',p.read(obj+off,4))[0] for off in (0x4a0,0x4bc,0x4e0,0x4a8)]
-        if not -1<=selected<len(buy) or not 0<=top<=len(buy) or price<0 or not -1<=sell_selected<len(sell):
+        if not -1<=selected<=512 or not 0<=top<=512 or not -1<=sell_selected<=512:
             raise Changed('Shop selection inconsistent')
+        # Selling the last displayed stack leaves the client's selection at the
+        # now-removed row index. This is an unselected state, not a new row.
+        raw_selected,raw_sell_selected=selected,sell_selected
+        if selected>=len(buy):selected=-1
+        if sell_selected>=len(sell):sell_selected=-1
         if self.client.roots()!=roots or p.qword(p.base+0x38f6c48)!=obj or not self.typed(obj,SHOP_TYPES):
             raise Changed('Shop or character changed during read')
         tab_values=[]
@@ -68,10 +73,15 @@ class Shop:
             tab_values.append(current)
         scrollbar=p.qword(obj+0x308)
         sell_top=p.u32(scrollbar+0x80)
+        if tab_values[0]!=0:
+            # Buy Back has a different catalog. Never interpret the retained
+            # All-tab row index as a verified purchase quote in this tab.
+            selected=-1
         quoted_price=buy[selected]['price'] if selected>=0 else None
         sell_price=sell[sell_selected]['price'] if sell_selected>=0 else None
         return dict(object=obj,npc=npc,buy=buy,sell=sell,selected=selected,top=top,price=quoted_price,unverified_legacy_value=price,sell_price=sell_price,sell_selected=sell_selected,
-                    buy_tab=tab_values[0],sell_tab=tab_values[1],sell_top=sell_top)
+                    buy_tab=tab_values[0],sell_tab=tab_values[1],sell_top=sell_top,
+                    raw_selected=raw_selected,raw_sell_selected=raw_sell_selected)
 
     def decode_quantity(self,obj):
         p=self.client.process
@@ -101,9 +111,10 @@ class Shop:
         p=self.client.process
         if p.qword(shop['object']+0x248)!=state.modal:
             raise Changed('Active modal is not owned by the intended shop')
-        self.windows.require_modal(state.modal)
+        edit=p.qword(state.modal+0x130)
+        self.windows.require_modal(state.modal,edit)
         result=self.decode_quantity(state.modal)
-        self.windows.require_modal(state.modal)
+        self.windows.require_modal(state.modal,edit)
         self.quantity_object=state.modal
         return result
 

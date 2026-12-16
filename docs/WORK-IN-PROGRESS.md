@@ -21,9 +21,12 @@ required merely to configure the team. User authorized the necessary in-game tes
 * `party.py`: current-build chat reader, fresh history baseline, bounded message
   fragmentation, four-Go discovery from server-authored Party sender identity,
   deterministic coordinator/session, retired-run rejection and ordered ACK/retry.
-* `shop.py`: typed shop and quantity observations, verified merchant opening,
-  transaction coordinator using durable before/expected results and one dispatch.
-  The concrete purchase/sale UI adapter still needs completion and live checks.
+* `shop.py`, `shop_ui.py`, `windows.py`: typed shop/quantity/tab observations,
+  verified merchant opening and concrete 1366x768 controls, durable transaction
+  dispatch and separate once-only quantity confirmation, inventory/money readback.
+* `chat_ui.py`: experimental typed chat edit input and durable draft cleanup.
+  Exact typed text was verified live, but Party delivery was NOT verified.
+  It is not connected to the app or enabled for team actions.
 * `update.py`: independent release feed, checksum and archive validation,
   staged runtime probe and versioned activation, preserving external private state.
   App startup and release runtime ZIP still need wiring and packaged testing.
@@ -31,7 +34,8 @@ required merely to configure the team. User authorized the necessary in-game tes
 ## Actual live evidence
 
 Available client is an existing level-43 Fighter under Ubuntu/WSL, not a configured
-beginner. No AP/SP, job, purchase or sale changes have been made.
+beginner. No AP/SP or job changes have been made. One Apple was bought for
+20 mesos and sold back for 2 mesos as an explicitly authorized transaction test.
 The existing controller source/runtime/publisher was not modified or restarted.
 
 * Standalone level/job/stats/AP/SP/EXP/mesos/channel/position reader worked.
@@ -41,7 +45,26 @@ The existing controller source/runtime/publisher was not modified or restarted.
 * Automatic safe-pharmacy walking/jumps, alternative approaches, NPC platform
   arrival and automatic return succeeded with unchanged HP/inventory.
 * Automatic approach and shop opening verified merchant NPC 410 and 23 catalog
-  rows. Shop closure and return to x=140,y=181 were verified. No transaction sent.
+  rows. Shop closure and return to x=140,y=181 were verified.
+* Apple purchase: exact inventory +1 and mesos -20 verified. Sale: exact inventory
+  -1 and mesos +2 verified. Both were journaled; an interrupted sale resumed its
+  existing quantity confirmation without repeating the initial request.
+  This current one-item sale DID open a quantity prompt; immediate one-item
+  completion remains a simulated scenario, not a live observed behavior.
+* The game switched to Buy Back after the sale, retaining a stale removed-row
+  index. This is represented as unselected. Automatic Buy Back -> All and shop
+  closure were then verified live without another transaction.
+* UI manager +0x268 is keyboard focus; +0x270 is a separate mouse handler and
+  cannot authorize quantity confirmation. The quantity edit's own parent and
+  exact keyboard focus are checked before normal input.
+* Direct chat-manager vector observation replaced the whole-heap scan. 100 live
+  polls of an EMPTY Party vector averaged 0.361 ms, maximum 1.965 ms. This does
+  not validate delivery, real traffic latency, or cross-PC coordination.
+* Chat tests exposed truncation of the former 101-character /p probe. Protocol
+  fragments now stay below 65 characters including /p. Per-character readback
+  and controller-owned draft recovery were implemented. A short frame's edit
+  readback matched before submission, but no Party server echo was observed.
+  The old controller's /p assumption remains unverified. No team work is enabled.
 
 ## Important discoveries
 
@@ -66,14 +89,15 @@ receive bounded recovery retries.
 
 ## Remaining implementation
 
-Wire concrete UI actions for shop tab/row/quantity, dialogue text/choices,
-AP/SP and equipment. Establish LD detection/alerts. Finish actual combat,
+Finish dialogue text/choices, AP/SP, equipment and ammunition/recharge controls.
+LD capture/OCR monitoring and alerts exist, but actual prompt interruption and
+audible/flashing alerts need live validation. Finish actual combat,
 progression/economy driver and connect Party transport to the session worker.
 Add the real local UI and automatic Windows-to-WSL worker selection while keeping
 native Ubuntu independent of WSL. Wire updater and build new release artifacts.
 Do not enable unfinished/unverified operations by default.
 
-33 meaningful source tests currently pass on Windows. Native Ubuntu/Windows CI,
+49 meaningful source tests currently pass on Windows. Native Ubuntu/Windows CI,
 new packaged smoke tests and public-asset verification remain for the new version.
 Four beginner characters, beginner route, fare/advancement and native Ubuntu/Wine
 live gameplay have not yet been validated.

@@ -20,6 +20,18 @@ KEYS={'Left':0x25,'Up':0x26,'Right':0x27,'Down':0x28,'Return':0x0d,'Escape':0x1b
 KEYS.update({chr(c).lower():c for c in range(65,91)})
 KEYS.update({str(i):48+i for i in range(10)})
 KEYS.update({'F'+str(i):111+i for i in range(1,13)})
+KEYS.update({'slash':0xbf,'minus':0xbd,'equal':0xbb,'period':0xbe,'comma':0xbc})
+
+
+def text_keys(character):
+    """US-layout protocol text; unsupported layouts fail text readback."""
+    if 'a'<=character<='z' or '0'<=character<='9':return [character]
+    if 'A'<=character<='Z':return ['Shift_L',character.lower()]
+    if character in {' ':'space','/':'slash','-':'minus','=':'equal','.':'period',',':'comma'}:
+        return [{' ':'space','/':'slash','-':'minus','=':'equal','.':'period',',':'comma'}[character]]
+    if character in {'!':'1','_':'minus','+':'equal'}:
+        return ['Shift_L',{'!':'1','_':'minus','+':'equal'}[character]]
+    raise ValueError('Unsupported protocol text character')
 
 
 class WindowsInput:
@@ -280,9 +292,9 @@ def broker_main(pid,backend=None,stream=None,output=None):
                         names=set(message['keys']);duration=message['seconds']
                         if not names<=set(KEYS) or not 0<duration<=.25:
                             raise ValueError('Invalid key lease')
-                        for key in list(held-names):
+                        for key in sorted(held-names,key=lambda k:k in ('Shift_L','Control_L','Alt_L')):
                             backend.key(key,False);held.discard(key)
-                        for key in names-held:
+                        for key in sorted(names-held,key=lambda k:k not in ('Shift_L','Control_L','Alt_L')):
                             # Track before sending: an exception can mean the
                             # event reached the OS but its acknowledgement failed.
                             held.add(key);backend.key(key,True)
@@ -345,6 +357,15 @@ class Inputs:
 
     def click(self,x,y):
         self.request('click',x=int(x),y=int(y))
+
+    def text(self,text,check=lambda:None):
+        if not isinstance(text,str) or len(text)>220:
+            raise ValueError('Protocol text exceeds its bound')
+        keys=[text_keys(c) for c in text]
+        for chord in keys:
+            check()
+            try:self.hold(chord,.012)
+            finally:self.release()
 
     def viewport(self):
         return tuple(self.request('viewport')['viewport'])

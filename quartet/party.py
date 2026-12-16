@@ -14,7 +14,7 @@ import secrets
 import struct
 import time
 import zlib
-from .memory import Changed,Scanner,ScanPending
+from .memory import Changed
 
 FRAME=re.compile(r'!MQ2 ([a-f0-9]{12}) (\d)/(\d) ([A-Za-z0-9_-]+)\Z')
 LINE=re.compile(r'([A-Za-z0-9_]{1,12}) : (.{1,220})',re.DOTALL)
@@ -23,7 +23,9 @@ PATHS={'assassin','hunter','crossbowman','fire_poison'}
 
 def frames(body,token=None):
     packed=base64.urlsafe_b64encode(zlib.compress(json.dumps(body,sort_keys=True,separators=(',',':'),allow_nan=False).encode())).decode().rstrip('=')
-    fragments=[packed[i:i+150] for i in range(0,len(packed),150)]
+    # The live chat edit truncated the former 150-character payload. Keep the
+    # entire /p command below 70 characters, including its routing prefix.
+    fragments=[packed[i:i+40] for i in range(0,len(packed),40)]
     if not 1<=len(fragments)<=8:
         raise ValueError('Party protocol packet exceeds message bound')
     token=token or secrets.token_hex(6)
@@ -70,9 +72,9 @@ class Assembler:
 
 class Chat:
     def __init__(self,client):
-        self.client=client;self.watermark=None;self.cached={}
+        self.client=client;self.watermark=None;self.root=None
         p=client.process
-        self.scanner=Scanner(p,struct.pack('<Q',p.base+0x324ee90),self.decode)
+        p.verify_code(0x14cc434,bytes.fromhex('488b1d3dcf4402'))
 
     def decode(self,obj):
         p=self.client.process
@@ -91,42 +93,63 @@ class Chat:
             raise Changed('Chat changed during observation')
         return dict(sequence=seq,channel=channel,text=text)
 
-    def poll(self,seconds=.2):
-        events={};completed=False
-        try:
-            new=self.scanner.step(seconds)
-            self.cached.update(new);completed=True
-        except ScanPending:
-            pass
-        conflict=False
-        for obj in list(self.cached):
+    def snapshot(self):
+        """Bounded direct read of the current-build Party message vector.
+
+        The manager increments its global sequence before constructing a record.
+        Read the counter and vector header again after all records; a concurrent
+        append/trim is retried rather than accepting a partial message batch.
+        """
+        p=self.client.process
+        for attempt in range(3):
             try:
-                record=self.decode(obj)
-                previous=events.get(record['sequence'])
-                if previous and previous!=record:
-                    conflict=True
-                events[record['sequence']]=record
+                roots=self.client.roots()
+                root=p.qword(p.base+0x3919378)
+                if root<65536 or p.qword(root)!=p.base+0x324ee88:
+                    raise Changed('Chat manager unavailable or unsupported')
+                counter=p.u32(root+0x18)
+                header=p.read(root+0x20+24*2,24)
+                start,end,capacity=struct.unpack('<QQQ',header)
+                if start==end==capacity==0:
+                    pointers=b''
+                elif start<65536 or not start<=end<=capacity or (end-start)%16 or (end-start)//16>500:
+                    raise Changed('Invalid Party message vector')
+                else:
+                    pointers=p.read(start,end-start) if end>start else b''
+                events={}
+                for at in range(0,len(pointers),16):
+                    record=self.decode(struct.unpack_from('<Q',pointers,at+8)[0])
+                    if record['channel']!=2 or record['sequence']>=counter:
+                        raise Changed('Party vector contains inconsistent metadata')
+                    old=events.get(record['sequence'])
+                    if old and old!=record:
+                        raise Changed('Conflicting Party sequence')
+                    events[record['sequence']]=record
+                if (p.qword(p.base+0x3919378)!=root or p.u32(root+0x18)!=counter or
+                        p.read(root+0x20+24*2,24)!=header or self.client.roots()!=roots or
+                        pointers and p.read(start,len(pointers))!=pointers):
+                    raise Changed('Chat changed during observation')
+                return root,counter,events
             except (OSError,ValueError,UnicodeError):
-                del self.cached[obj]
-        if conflict:
-            raise Changed('Conflicting chat sequence; no commands accepted')
+                if attempt==2:
+                    raise Changed('Coherent Party observation unavailable after three attempts')
+
+    def poll(self,seconds=.2):
+        root,counter,events=self.snapshot()
         if self.watermark is None:
-            if not completed:
-                return []
-            self.watermark=max(events,default=0)
+            self.root=root;self.watermark=counter-1
             return []
-        highest=max(events,default=self.watermark)
-        if highest<self.watermark:
+        if root!=self.root or counter-1<self.watermark:
             raise Changed('Chat sequence reset; establish a fresh session')
         result=[]
         for seq,record in sorted(events.items()):
             if seq<=self.watermark:
                 continue
             self.watermark=seq
-            if record['channel']==2:
-                match=LINE.fullmatch(record['text'])
-                if match:
-                    result.append(dict(sequence=seq,sender=match[1],text=match[2]))
+            match=LINE.fullmatch(record['text'])
+            if match:
+                result.append(dict(sequence=seq,sender=match[1],text=match[2]))
+        self.watermark=max(self.watermark,counter-1)
         return result
 
 
