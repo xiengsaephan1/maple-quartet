@@ -3,6 +3,14 @@
 The task remains the original complete four-PC level 1–10 milestone, followed
 eventually by level 30. Do not call the published alpha.2 a completed controller.
 
+AP update: `ap.py` now provides reviewed, immutable, identity-bound Assassin AP
+allocation (DEX target = character level; remaining points to LUK). Normal
+mouse inputs, typed hovered-control checks, durable requests, stat readback and
+the installed client's 500 ms request gate were tested. LUK allocation and
+cooldown recovery worked live; the DEX branch remains simulated. See [AP.md](AP.md).
+Detailed character progress and AP journals remain private. Full session wiring
+and the complete progression milestone remain unfinished.
+
 User clarified the required flow: put all four characters on the same map/channel
 and in one party; press Go on each local controller; automatic discovery,
 coordinator selection, planning, action verification and recovery follow.
@@ -47,7 +55,7 @@ excluded from source/release packages. No AP/SP allocation, key setting change
 or job change occurred. A pickup travel timeout was observed; objective timeouts
 are now distinct from Stop/LD interruptions, allowing bounded recovery.
 
-Current local suite: 87 tests (including owner bridge, loading reconciliation,
+Current local suite: 99 tests (including AP journaling/build rules, owner bridge, loading reconciliation,
 input lease, monster read retry, identity and debugger-status regressions).
 Native Ubuntu gameplay and four simultaneous accounts remain unvalidated.
 

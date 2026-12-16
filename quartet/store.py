@@ -28,6 +28,7 @@ class Store:
           CREATE TABLE IF NOT EXISTS action_steps(action TEXT, step TEXT, phase TEXT NOT NULL,
             PRIMARY KEY(action,step));
           CREATE TABLE IF NOT EXISTS chat_drafts(character TEXT PRIMARY KEY, text TEXT NOT NULL, phase TEXT NOT NULL);
+          CREATE TABLE IF NOT EXISTS ap_builds(character TEXT PRIMARY KEY, rule TEXT NOT NULL);
         ''')
         if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(actions)')}:
             self.db.execute("ALTER TABLE actions ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
@@ -37,6 +38,12 @@ class Store:
         if old and old[0] != build:
             raise ValueError("Configured build is immutable for this character; explicit migration required")
         self.db.execute("INSERT OR REPLACE INTO checkpoints VALUES(?,?,?)", (character, build, json.dumps(value)))
+
+    def bind_ap_build(self,character,rule):
+        encoded=json.dumps(rule,sort_keys=True)
+        old=self.db.execute('SELECT rule FROM ap_builds WHERE character=?',(character,)).fetchone()
+        if old and old[0]!=encoded:raise ValueError('Permanent AP build differs; explicit migration required')
+        if not old:self.db.execute('INSERT INTO ap_builds VALUES(?,?)',(character,encoded))
 
     def chat_draft(self,character):
         row=self.db.execute('SELECT text,phase FROM chat_drafts WHERE character=?',(character,)).fetchone()
@@ -59,7 +66,7 @@ class Store:
     def prepare(self, request, character, kind, before, expected,metadata=None):
         if before == expected:
             raise ValueError("Action must have an observable outcome")
-        if self.db.execute("SELECT 1 FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled')", (character,)).fetchone():
+        if self.db.execute("SELECT 1 FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled','not_applied')", (character,)).fetchone():
             raise RuntimeError("Reconcile unresolved action before another irreversible request")
         self.db.execute("INSERT INTO actions(id,character,kind,before_value,expected,phase,metadata) VALUES(?,?,?,?,?,?,?)",
                         (request, character, kind, json.dumps(before, sort_keys=True), json.dumps(expected, sort_keys=True), "prepared",json.dumps(metadata or {},sort_keys=True)))
@@ -77,6 +84,8 @@ class Store:
             raise KeyError(request)
         if row[1] == "prepared":
             raise RuntimeError("Unsent action cannot be verified")
+        if row[1] in ('cancelled','not_applied'):
+            raise RuntimeError('A cancelled or reconciled unapplied action cannot be reclassified as verified')
         if json.loads(row[0]) == observation:
             self.db.execute("UPDATE actions SET phase='verified' WHERE id=?", (request,))
             return True
@@ -93,12 +102,21 @@ class Store:
         send_once()
 
     def pending(self,character):
-        rows=self.db.execute("SELECT id,kind,before_value,expected,phase,metadata FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled')",(character,)).fetchall()
+        rows=self.db.execute("SELECT id,kind,before_value,expected,phase,metadata FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled','not_applied')",(character,)).fetchall()
         return [dict(id=r[0],kind=r[1],before=json.loads(r[2]),expected=json.loads(r[3]),phase=r[4],metadata=json.loads(r[5])) for r in rows]
 
     def cancel_prepared(self,request):
         if self.db.execute("UPDATE actions SET phase='cancelled' WHERE id=? AND phase='prepared'",(request,)).rowcount!=1:
             raise RuntimeError('An attempted action cannot be cancelled as unsent')
+
+    def resolve_ap_not_applied(self,request,observation,evidence):
+        row=self.db.execute("SELECT kind,before_value,metadata FROM actions WHERE id=? AND phase='uncertain'",(request,)).fetchone()
+        if (not row or row[0]!='ap' or json.loads(row[1])!=observation or
+            evidence.get('reason')!='client_quiescent_unchanged_stats' or
+            evidence.get('gate',{}).get('busy')!=0 or evidence['gate'].get('blocked')!=0):
+            raise ValueError('Unapplied AP requires quiescent client and exact unchanged stat evidence')
+        metadata=json.loads(row[2]);metadata['resolution']=evidence
+        self.db.execute("UPDATE actions SET phase='not_applied',metadata=? WHERE id=?",(json.dumps(metadata,sort_keys=True),request))
 
     def step_attempted(self,request,step):
         return self.db.execute('SELECT 1 FROM action_steps WHERE action=? AND step=?',(request,step)).fetchone() is not None

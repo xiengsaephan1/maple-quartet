@@ -110,6 +110,12 @@ class WindowsInput:
             event=self.Input();event.type=0;event.payload.mouse=self.Mouse(0,0,0,flag,0,0)
             self.send(event)
 
+    def move(self,x,y):
+        from ctypes import wintypes as w
+        point=w.POINT(int(x),int(y))
+        if not self.user.ClientToScreen(self.window,ctypes.byref(point)) or not self.user.SetCursorPos(point.x,point.y):
+            raise RuntimeError('Game mouse coordinate unavailable')
+
     def close(self):
         pass
 
@@ -228,12 +234,16 @@ class X11Input:
         else:self.keys_down.discard(name)
 
     def click(self,x,y):
+        self.move(x,y)
+        self.xt.XTestFakeButtonEvent(self.display,1,1,0)
+        self.xt.XTestFakeButtonEvent(self.display,1,0,0)
+        self.x.XFlush(self.display)
+
+    def move(self,x,y):
         left,top=ctypes.c_int(),ctypes.c_int();child=ctypes.c_ulong()
         if not self.x.XTranslateCoordinates(self.display,self.window,self.root,int(x),int(y),ctypes.byref(left),ctypes.byref(top),ctypes.byref(child)):
             raise RuntimeError('Game mouse coordinates unavailable')
         self.xt.XTestFakeMotionEvent(self.display,-1,left.value,top.value,0)
-        self.xt.XTestFakeButtonEvent(self.display,1,1,0)
-        self.xt.XTestFakeButtonEvent(self.display,1,0,0)
         self.x.XFlush(self.display)
 
     def close(self):
@@ -292,11 +302,11 @@ def broker_main(pid,backend=None,stream=None,output=None):
                     release()
                 elif op=='stop':
                     release();return
-                elif op in ('hold','click'):
+                elif op in ('hold','click','move'):
                     if not backend.ready():
                         raise RuntimeError('Foreground changed; no input sent')
-                    if op=='click':
-                        release();backend.click(message['x'],message['y'])
+                    if op in ('click','move'):
+                        release();getattr(backend,op)(message['x'],message['y'])
                     else:
                         names=set(message['keys']);duration=message['seconds']
                         if not names<=set(KEYS) or not 0<duration<=.25:
@@ -366,6 +376,9 @@ class Inputs:
 
     def click(self,x,y):
         self.request('click',x=int(x),y=int(y))
+
+    def move(self,x,y):
+        self.request('move',x=int(x),y=int(y))
 
     def text(self,text,check=lambda:None):
         if not isinstance(text,str) or len(text)>220:
