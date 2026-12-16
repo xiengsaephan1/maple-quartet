@@ -73,6 +73,18 @@ class TeamTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             t.update("0",IDENTITIES["0"],"training",40,1,trip,now=102)
 
+    def test_low_supply_preserves_training_intent_and_departure_location(self):
+        t=self.team()
+        t.update("1",IDENTITIES["1"],"low supplies",40,1,now=101)
+        trip=t.begin_repot("0","1",21,now=102)
+        for k in IDENTITIES:
+            t.update(k,IDENTITIES[k],"ready",40,1,trip,now=103)
+        self.assertEqual(t.resume("0",now=104)["1"],"training")
+        t=self.team()
+        t.update("1",IDENTITIES["1"],"training",41,1,now=101)
+        with self.assertRaises(RuntimeError):
+            t.begin_repot("0","1",21,now=102)
+
 
 class ProtocolTests(Fixture):
     def packet(self,seq=1,**changes):

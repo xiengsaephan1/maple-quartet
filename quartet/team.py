@@ -55,6 +55,7 @@ class Member:
     channel: int | None = None
     seen: float = 0
     was_training: bool = False
+    training_intent: bool = False
     trip: str | None = None
 
 
@@ -75,6 +76,8 @@ class Team:
             raise ValueError("Stale or unexpected trip")
         if self.trip and state == "training":
             raise ValueError("Training prohibited until coordinator releases barrier")
+        if not self.trip and state in {"training", "idle"}:
+            m.training_intent = state == "training"
         m.state, m.map_id, m.channel, m.trip, m.seen = state,map_id,channel,trip,time.monotonic() if now is None else now
 
     def begin_repot(self, caller, requester, shop, now=None):
@@ -84,9 +87,11 @@ class Team:
             return self.trip  # simultaneous low-supply requests coalesce
         if self.blockers(now):
             raise RuntimeError("All required members must be present before departure")
+        if any((m.map_id,m.channel) != self.home for m in self.members.values()):
+            raise RuntimeError("Verify all members at the agreed home map/channel before departure")
         self.trip, self.shop = uuid.uuid4().hex, shop
         for m in self.members.values():
-            m.was_training = m.state == "training"
+            m.was_training = m.training_intent
             m.trip = self.trip
             m.state = "traveling"
         return self.trip

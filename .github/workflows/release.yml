@@ -75,4 +75,4 @@ jobs:
           cp artifacts/package-Linux/MapleQuartet-Source.zip release/
           cd release
           sha256sum MapleQuartet-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.1 — live leveling disabled' --notes 'Research prerelease: tested protocol, transaction and safety core; packaged diagnostics. No complete live adapter, navigation, combat, advancement or startup updater. This is not the level 1–10 milestone. See docs/VALIDATION.md for exact remaining gates.' ./*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.2 — live leveling disabled' --notes 'Research prerelease: tested protocol, transaction and safety core; packaged diagnostics. No complete live adapter, navigation, combat, advancement or startup updater. This is not the level 1–10 milestone. See docs/VALIDATION.md for exact remaining gates.' ./*

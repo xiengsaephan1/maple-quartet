@@ -1,6 +1,6 @@
 # Maple Quartet
 
-**0.1.0-alpha.1 is a research prerelease. Live leveling is disabled.**
+**0.1.0-alpha.2 is a research prerelease. Live leveling is disabled.**
 It does not implement the complete level 1–10 milestone or hands-off progression.
 Do not install expecting four characters to train. See [the validation ledger](docs/VALIDATION.md)
 for exact implemented components and missing live gates.
