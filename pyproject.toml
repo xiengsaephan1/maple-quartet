@@ -17,3 +17,4 @@ include = ["quartet*"]
 
 [tool.setuptools.package-data]
 quartet = ["data/world.json"]
+"quartet.owner" = ["owner-source.json"]

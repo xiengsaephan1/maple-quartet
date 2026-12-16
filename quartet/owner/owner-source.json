@@ -1,0 +1,168 @@
+{
+  "owner_authorized": true,
+  "source_files": [
+    {
+      "source": "research-reconstruction/hunt_patrol.py",
+      "sha256": "85c3d070d95ee72afe336212e7ca7778fc7ff298c7f38d92786c91b37a0f9844"
+    },
+    {
+      "source": "research-reconstruction/hunt_windows.py",
+      "sha256": "5e9ee232e1eb71bbc9fbb0c16bed86f7a08158a61465884b93da710d5fb84d45"
+    },
+    {
+      "source": "research-reconstruction/hunt_motion.py",
+      "sha256": "fdcaf1c62c75b157b203df9609d9afbf3b078ea7e103d1b68ddf68581db43df4"
+    },
+    {
+      "source": "research-reconstruction/rope_routes.py",
+      "sha256": "ac4688162d0f5d3b0bb13ca0e0fafe19fceca02e689e86ded30436c2bafd004a"
+    },
+    {
+      "source": "research-reconstruction/rope_input.py",
+      "sha256": "05a140bda93c63ac1c6775f04f6946a6918bfea314567ae16cf95521c93487fe"
+    },
+    {
+      "source": "research-reconstruction/hunt_stability.py",
+      "sha256": "d519a696d1853a6010eddeb772811f191ec8d6278e152d437b50ac96a2469fe6"
+    },
+    {
+      "source": "research-reconstruction/spell_targeting.py",
+      "sha256": "6ca3028c836f5d91a6b1a003445522d9eecef10426a9b5ecfebc117485704318"
+    },
+    {
+      "source": "research-reconstruction/input_scheduler.py",
+      "sha256": "249d6257987287fce4e40cfa521609fdadd84f65bb7f200c4b08fdc473d17eb6"
+    },
+    {
+      "source": "research-reconstruction/area_geometry.py",
+      "sha256": "7a1604baf786ac237b0c54b5c574d42b5218b06297fe32a4d5e601500d5dde99"
+    },
+    {
+      "source": "research-reconstruction/rope_navigation.py",
+      "sha256": "8b438a689d555fddfa6cd0a8479156a8e663eccbb45371e92b404c335b91c202"
+    },
+    {
+      "source": "research/fm_geometry/routes.py",
+      "sha256": "04c0c09af278d34eda4ad9e852eab12161ebc3f1df7220eb571bd639b8a6b522"
+    },
+    {
+      "source": "research-reconstruction/melee_chase.py",
+      "sha256": "3690b54193a82c20c513405cf97e4fabb1ed88ea28476789eefbb1e5d87304a4"
+    },
+    {
+      "source": "research-reconstruction/map_hunter.py",
+      "sha256": "d98bf57177f798a2e846f6ed6e6d4836f7e1d4ae5a2c56755b8c02d1acec216e"
+    },
+    {
+      "source": "research-reconstruction/horizontal_vac.py",
+      "sha256": "99a416d1b8fd87ddc6716ec6bb5f9c234763cf7fce457f87d2a9a216976e6ed3"
+    },
+    {
+      "source": "research-reconstruction/track_mob_aggro.py",
+      "sha256": "e712ba881b864c8668a26599e3baac7b35d4a223acd190b49e61157e30b3e573"
+    },
+    {
+      "source": "research-reconstruction/movement_learning.py",
+      "sha256": "4d327213c43096d93c250c62099d3d304daf7247e55b70ff1748627a6d110b67"
+    },
+    {
+      "source": "research-reconstruction/follow_player.py",
+      "sha256": "689af827618263e7ced2a0770a8f764e148b2091ad65072c93571450489ac22d"
+    },
+    {
+      "source": "research-reconstruction/party_activity.py",
+      "sha256": "957734cc64a76d09ee6b429b1838596b4db478f3eee89f4b8a72b4f3ef51bf52"
+    },
+    {
+      "source": "research-reconstruction/map_geometry.py",
+      "sha256": "32db31e25598a16268e0a418804fe056b323bb85f4670c3aa95cdfcdf0427d08"
+    },
+    {
+      "source": "research-reconstruction/report_io.py",
+      "sha256": "c108ed7e168184b1140c6d52f687168831cdc612682c0617a9482fcd08220f69"
+    },
+    {
+      "source": "research-reconstruction/startup_cache.py",
+      "sha256": "29372081fd92552df0be534b682f9f78f885d70a3d994f95d176c49a8d2c65d5"
+    }
+  ],
+  "ported_methods": [
+    "approach_transition",
+    "candidate_mob",
+    "choose",
+    "choose_efficient",
+    "climb_and_jump_sideways",
+    "dismount_rope_top",
+    "drop_to",
+    "execute",
+    "fight_target",
+    "finish_climb",
+    "flow_walkoff",
+    "follow",
+    "grab_rope",
+    "immediate_melee_range",
+    "jump_learning_plan",
+    "jump_to",
+    "jump_to_landing",
+    "live_drop",
+    "live_launch",
+    "local_spell_goal",
+    "movement_context",
+    "path",
+    "pending_route_expired",
+    "platform_target_allowed",
+    "prepare_next_route",
+    "pulse",
+    "record_movement",
+    "recover_ground",
+    "recover_rope_transfer",
+    "route_cost",
+    "route_key",
+    "routing_map",
+    "run_to_launch",
+    "selection_region",
+    "settle",
+    "shift_for_drop",
+    "spell_target_in_range",
+    "start_requested_route",
+    "target_in_attack_range",
+    "target_priority",
+    "transfer_ropes",
+    "unrestricted_candidate_mob",
+    "unrestricted_path",
+    "use_portal",
+    "vertical_launch",
+    "walk",
+    "warrior_above_opportunity"
+  ],
+  "bridge_methods": [
+    "__init__",
+    "aoe_choice",
+    "check_platform_home",
+    "checkpoint",
+    "discover",
+    "inspect_current_map",
+    "keys",
+    "mob",
+    "navigation_opportunity",
+    "platform_keys",
+    "position",
+    "refresh_monster_combat",
+    "refresh_player_stats",
+    "save",
+    "status",
+    "target_jump_pending",
+    "tick",
+    "warrior_skill_choice"
+  ],
+  "excluded": [
+    "original publisher",
+    "original updater",
+    "MissSession",
+    "memory writers",
+    "original input workers",
+    "profiles",
+    "logs",
+    "learned movement"
+  ]
+}

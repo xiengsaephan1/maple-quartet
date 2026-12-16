@@ -42,13 +42,29 @@ class World:
     def __init__(self,path=None):
         self.path=Path(path) if path is not None else Path(__file__).parent/'data/world.json'
         data=json.loads(self.path.read_text(encoding='utf-8'))
-        if data['schema']!=1:
+        if data['schema']!=2:
             raise ValueError('Unsupported catalog schema')
         self.maps={int(k):v for k,v in data['maps'].items()}
         self.items={int(k):v for k,v in data['items'].items()}
         self.sources=data.get('sources',[])
         self.skills=data.get('skills',{})
         self.shapes={k:{shape(f) for f in m['floors']} for k,m in self.maps.items()}
+        self.components={}
+        for mid,m in self.maps.items():
+            by_id={str(f['id']):i for i,f in enumerate(m['floors'])}
+            if len(by_id)!=len(m['floors']):raise ValueError('Ambiguous original foothold IDs')
+            links={i:set() for i in range(len(m['floors']))}
+            for i,f in enumerate(m['floors']):
+                for key in ('prev','next'):
+                    other=by_id.get(str(f.get(key,0))) if f.get(key,0) else None
+                    if other is not None:links[i].add(other);links[other].add(i)
+            groups={};remaining=set(links)
+            while remaining:
+                pending=[remaining.pop()];label=len(groups)
+                while pending:
+                    index=pending.pop();groups[index]=label
+                    neighbors=links[index]&remaining;remaining-=neighbors;pending.extend(neighbors)
+            self.components[mid]=groups
 
     def verify_sources(self,client):
         if not self.sources:
@@ -88,9 +104,17 @@ class World:
 
     def identify(self,client):
         before=client.read()
-        if before.foothold<65536:
-            raise Changed('Cannot identify a map in mid-air')
         p=client.process;pending=[before.foothold];seen={};limits=3000
+        # Reuse the owner's inspection strategy: seed the live graph from the
+        # player AND every coherently observed monster controller. A small
+        # isolated player platform alone is shared by several island maps.
+        from .monsters import Monsters
+        from .owner.map_matching import match_shapes
+        actor=client.roots()[0];ctrl=p.qword(actor+0x12b8)-0x20
+        plain=p.qword(ctrl+0x2c8)
+        if p.long(ctrl+0x2b0)==plain:pending.append(plain)
+        for mob in Monsters(client).read()['mobs']:
+            pending.extend((mob['foothold_a'],mob['foothold_b']))
         while pending:
             pointer=pending.pop()
             if pointer in seen or pointer<65536:
@@ -106,13 +130,14 @@ class World:
             if p.read(pointer,0x70)!=raw:
                 raise Changed('Geometry changed during map observation')
         live=set(seen.values())
-        matches=[mid for mid,known in self.shapes.items() if live and live<=known]
+        records=[dict(id=mid,name=self.maps[mid]['name'],shapes=known,ropes=len(self.maps[mid]['ropes'])) for mid,known in self.shapes.items()]
+        matches=match_shapes(live,records)
         after=client.read()
-        if after.epoch!=before.epoch or after.channel!=before.channel or after.foothold not in seen:
+        if after.epoch!=before.epoch or after.channel!=before.channel or after.foothold and after.foothold not in seen:
             raise Changed('Map transitioned during identification')
-        if len(matches)!=1:
-            raise Changed('Map geometry is not unique: '+str(matches[:12]))
-        return dict(map_id=matches[0],geometry_token=tuple(sorted(seen)),character=after)
+        if (not matches or matches[0]['fraction']<.95 or len(matches)>1 and matches[0]['overlap']==matches[1]['overlap']):
+            raise Changed('Map geometry is unavailable or ambiguous: '+str([m['id'] for m in matches[:12]]))
+        return dict(map_id=matches[0]['id'],geometry_token=tuple(sorted(seen)),character=after)
 
     def floor_at(self,map_id,xy,tolerance=35):
         choices=[]
@@ -139,6 +164,27 @@ class World:
             a=floors[index]
             if a['x1']==a['x2']:
                 continue
+            arrival=path[-1]['to'] if path else start
+            barriers=[]
+            for wi,wall in enumerate(floors):
+                if self.components[map_id][wi]!=self.components[map_id][index]:continue
+                if wall['x1']!=wall['x2']:continue
+                wy=height(a,wall['x1'])
+                if wy is not None and min(wall['y1'],wall['y2'])+2<wy<=max(wall['y1'],wall['y2'])+2:
+                    barriers.append(wall['x1'])
+            def clear_approach(point):
+                # Vertical footholds are solid stair/cliff faces. A horizontal
+                # floor can continue underneath one in the data; that does not
+                # make the position behind the face walk-reachable.
+                for wx in barriers:
+                    # A live position touching a wall must be allowed to back
+                    # away on its own floor before attempting another jump.
+                    side=(a['x1']+a['x2'])/2-wx
+                    if (abs(arrival[0]-wx)<=12 and (point[0]-wx)*side>0 and
+                            abs(point[0]-wx)>abs(arrival[0]-wx)):
+                        continue
+                    if min(arrival[0],point[0])-12<wx<max(arrival[0],point[0])+12:return False
+                return True
             for other,b in enumerate(floors):
                 if other==index or b['x1']==b['x2']:
                     continue
@@ -148,9 +194,21 @@ class World:
                 if lo<=hi:
                     margin=min(12,(hi-lo)/3)
                     pairs=[((x,height(a,x)),(x,height(b,x))) for x in ((lo+hi)/2,lo+margin,hi-margin)]
+                    # Take off before a raised platform's solid side, then land
+                    # inside it. Aligning directly underneath its edge can be
+                    # impossible even though the lower foothold overlaps it.
+                    left,right=sorted((b['x1'],b['x2']))
+                    inset=min(12,(right-left)/3)
+                    for ox,tx in ((left-20,left+inset),(right+20,right-inset)):
+                        oy,ty=height(a,ox),height(b,tx)
+                        if oy is not None and ty is not None and oy>ty:pairs.insert(0,((ox,oy),(tx,ty)))
                 else:
-                    pairs=[((a[xk],a[yk]),(b[uk],b[vk])) for xk,yk in [('x1','y1'),('x2','y2')] for uk,vk in [('x1','y1'),('x2','y2')]]
+                    def inset_ends(f):
+                        left,right=sorted((f['x1'],f['x2']));margin=min(12,(right-left)/3)
+                        return [(x,height(f,x)) for x in (left+margin,right-margin)]
+                    pairs=[(origin,destination) for origin in inset_ends(a) for destination in inset_ends(b)]
                 for origin,destination in pairs:
+                    if not clear_approach(origin):continue
                     dx=abs(origin[0]-destination[0]);rise=origin[1]-destination[1]
                     if dx<=3 and abs(rise)<=model.step_height:
                         kind='walk'
@@ -160,14 +218,14 @@ class World:
                         kind='jump'
                     else:
                         continue
-                    edge=(index,other,kind)
+                    edge=(index,other,kind,round(origin[0],2),round(destination[0],2))
                     if edge not in blocked:
                         action=dict(kind=kind,origin=origin,to=destination,floor=other,edge=edge)
-                        heapq.heappush(queue,(cost+math.dist(origin,destination)+20,next(serial),other,path+[action]))
+                        heapq.heappush(queue,(cost+math.dist(arrival,origin)+math.dist(origin,destination)+(50 if kind=='jump' else 20),next(serial),other,path+[action]))
             for rope_index,rope in enumerate(m['ropes']):
                 x=rope['x'];top,bottom=sorted((rope['y1'],rope['y2']))
                 y=height(a,x)
-                if y is None or not top-15<=y<=bottom+model.jump_height:
+                if y is None or not top-15<=y<=bottom+model.jump_height or not clear_approach((x,y)):
                     continue
                 for other,b in enumerate(floors):
                     by=height(b,x)

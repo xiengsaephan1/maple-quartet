@@ -9,7 +9,7 @@ const args=Object.fromEntries(Array.from({length:(process.argv.length-2)/2},(_,i
 for(const key of ['--module','--data','--output'])if(!args[key])throw Error('Required: --module --data --output');
 const {init,WzFile,MapleVersion,PropertyType:T}=await import(pathToFileURL(path.resolve(args['--module'])));
 await init({forceWasm:true});
-const catalog={schema:1,maps:{},items:{}};
+const catalog={schema:2,maps:{},items:{}};
 function tree(p){
  if(!p)return null;
  switch(p.getPropertyType()){
@@ -19,7 +19,7 @@ function tree(p){
  default:return null;
  }
 }
-function floors(node){if(!node||typeof node!=='object')return [];if(['x1','y1','x2','y2'].every(k=>k in node))return [node];return Object.values(node).flatMap(floors);}
+function floors(node,keys=[]){if(!node||typeof node!=='object')return [];if(['x1','y1','x2','y2'].every(k=>k in node))return [{...node,id:keys.at(-1),layer:keys[0],group:keys[1]}];return Object.entries(node).flatMap(([key,value])=>floors(value,[...keys,key]));}
 const relative='Map/Map/Map0/Map0_000.wz';
 const source=path.join(args['--data'],relative);
 const file=new WzFile(source,779,MapleVersion.BMS);
@@ -30,7 +30,7 @@ for(const image of file.getWzDirectory().wzImages()){
  currentMaps.add(id);const record=catalog.maps[id] ||= {id:Number(id),name:'Unknown map '+id,name_status:'unverified_name'};
  const life=tree(image.getFromPath('life'))||{};
  record.spawns=Object.values(life).filter(s=>s&&['m','n'].includes(s.type)).map(s=>({kind:s.type==='m'?'monster':'npc',id:Number(s.id),x:s.x,y:s.cy??s.y,fh:s.fh,rx0:s.rx0,rx1:s.rx1,mobTime:s.mobTime??0,hidden:!!s.hide}));
- record.floors=floors(tree(image.getFromPath('foothold'))).map((f,i)=>({id:String(i),...Object.fromEntries(Object.entries(f).filter(([k])=>['x1','y1','x2','y2','prev','next'].includes(k)))}));
+ record.floors=floors(tree(image.getFromPath('foothold'))).map(f=>Object.fromEntries(Object.entries(f).filter(([k])=>['id','layer','group','x1','y1','x2','y2','prev','next'].includes(k))));
  record.ropes=Object.values(tree(image.getFromPath('ladderRope'))||{});
  record.portals=Object.values(tree(image.getFromPath('portal'))||{});
  record.bounds=Object.fromEntries(Object.entries(tree(image.getFromPath('info'))||{}).filter(([k])=>k.startsWith('VR')));

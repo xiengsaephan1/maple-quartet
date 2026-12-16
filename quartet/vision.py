@@ -184,7 +184,8 @@ class Monitor:
             if self.latched:
                 raise InterruptedError('LD requires human handling')
             if self.error or time.monotonic()-self.observed>3.5:
-                raise RuntimeError('LD monitoring is not current: '+str(self.error or 'waiting for first observation'))
+                from .safety import ObservationUnavailable
+                raise ObservationUnavailable('LD monitoring is not current: '+str(self.error or 'waiting for first observation'))
 
     def manual_clearance(self):
         with self.lock:

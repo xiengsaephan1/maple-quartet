@@ -11,6 +11,33 @@ required merely to configure the team. User authorized the necessary in-game tes
 
 ## New source since published alpha.2
 
+### Owner engine reuse (December 16)
+
+The active movement/combat adapter is now `owner_runtime.py`, using selected
+original Hunter and Follower methods in `quartet/owner/`. The independently built
+`navigation.py` remains historical/experimental and is not the chosen movement
+engine. See [OWNER-REUSE.md](OWNER-REUSE.md) for provenance and exclusions.
+
+Live Beginner evidence: the original engine traversed map 30 to the high eastern
+exit at approximately (1429.5, -925), including ropes and jumps. HP remained 50.
+The portal loaded map 40, verified by geometry and its monster pool. A loading
+read interrupted the portal harness after entry; destination reconciliation was
+then added and regression-tested. Combat approached Snails and submitted basic
+attack inputs, but neither monster HP loss nor EXP gain was verified. Scheduler
+start timeouts show the submitted attack inputs did not establish attacks.
+
+Live validation is currently blocked: `/proc` confirmed an external debugger
+attached to the game, and its process uses the original controller's Always-MISS
+mode. No external worker was stopped or altered. A read-only preflight now refuses
+OwnerRuntime actions while a debugger is attached, on Linux and Windows.
+Earlier unchanged-HP results cannot establish normal damage/potion economics.
+Normal attack binding/animation, damage, kills and EXP need a clean game session.
+The new Beginner has not received AP/SP allocations or a job change.
+
+Current local suite: 80 tests (including owner bridge, loading reconciliation,
+input lease, monster read retry, identity and debugger-status regressions).
+Native Ubuntu gameplay and four simultaneous accounts remain unvalidated.
+
 * `memory.py`, `client.py`, `inventory.py`: independent current-executable
   fingerprinting, checked encodings, coherent character/stats/channel/position,
   all five inventory categories and normal/cosmetic equipped-slot observations.
