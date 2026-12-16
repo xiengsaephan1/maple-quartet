@@ -25,7 +25,11 @@ class Store:
             kind TEXT NOT NULL, before_value TEXT NOT NULL, expected TEXT NOT NULL, phase TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS messages(session TEXT, sender TEXT, seq INTEGER, digest TEXT,
             PRIMARY KEY(session,sender));
+          CREATE TABLE IF NOT EXISTS action_steps(action TEXT, step TEXT, phase TEXT NOT NULL,
+            PRIMARY KEY(action,step));
         ''')
+        if 'metadata' not in {r[1] for r in self.db.execute('PRAGMA table_info(actions)')}:
+            self.db.execute("ALTER TABLE actions ADD COLUMN metadata TEXT NOT NULL DEFAULT '{}'")
 
     def checkpoint(self, character, build, value):
         old = self.db.execute("SELECT build FROM checkpoints WHERE character=?", (character,)).fetchone()
@@ -37,13 +41,13 @@ class Store:
         row = self.db.execute("SELECT build,value FROM checkpoints WHERE character=?", (character,)).fetchone()
         return None if row is None else (row[0], json.loads(row[1]))
 
-    def prepare(self, request, character, kind, before, expected):
+    def prepare(self, request, character, kind, before, expected,metadata=None):
         if before == expected:
             raise ValueError("Action must have an observable outcome")
-        if self.db.execute("SELECT 1 FROM actions WHERE character=? AND phase!='verified'", (character,)).fetchone():
+        if self.db.execute("SELECT 1 FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled')", (character,)).fetchone():
             raise RuntimeError("Reconcile unresolved action before another irreversible request")
-        self.db.execute("INSERT INTO actions VALUES(?,?,?,?,?,?)",
-                        (request, character, kind, json.dumps(before, sort_keys=True), json.dumps(expected, sort_keys=True), "prepared"))
+        self.db.execute("INSERT INTO actions(id,character,kind,before_value,expected,phase,metadata) VALUES(?,?,?,?,?,?,?)",
+                        (request, character, kind, json.dumps(before, sort_keys=True), json.dumps(expected, sort_keys=True), "prepared",json.dumps(metadata or {},sort_keys=True)))
 
     def dispatch(self, request, send_once):
         # Commit uncertainty BEFORE sending. A crash at either side never authorizes a resend.
@@ -62,6 +66,27 @@ class Store:
             self.db.execute("UPDATE actions SET phase='verified' WHERE id=?", (request,))
             return True
         return False
+
+    def dispatch_step(self,request,step,send_once):
+        row=self.db.execute("SELECT phase FROM actions WHERE id=?",(request,)).fetchone()
+        if row is None or row[0]!='uncertain':
+            raise RuntimeError('Action must be pending before an additional verified step')
+        # A sale request can either complete immediately for a one-item stack or
+        # open a quantity window. Only the latter can authorize this distinct
+        # confirmation step, after fresh unchanged-inventory/dialog readback.
+        self.db.execute("INSERT INTO action_steps VALUES(?,?,'uncertain')",(request,step))
+        send_once()
+
+    def pending(self,character):
+        rows=self.db.execute("SELECT id,kind,before_value,expected,phase,metadata FROM actions WHERE character=? AND phase NOT IN ('verified','cancelled')",(character,)).fetchall()
+        return [dict(id=r[0],kind=r[1],before=json.loads(r[2]),expected=json.loads(r[3]),phase=r[4],metadata=json.loads(r[5])) for r in rows]
+
+    def cancel_prepared(self,request):
+        if self.db.execute("UPDATE actions SET phase='cancelled' WHERE id=? AND phase='prepared'",(request,)).rowcount!=1:
+            raise RuntimeError('An attempted action cannot be cancelled as unsent')
+
+    def step_attempted(self,request,step):
+        return self.db.execute('SELECT 1 FROM action_steps WHERE action=? AND step=?',(request,step)).fetchone() is not None
 
     def accept_message(self, session, sender, seq, digest):
         row = self.db.execute("SELECT seq,digest FROM messages WHERE session=? AND sender=?", (session,sender)).fetchone()

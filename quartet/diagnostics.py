@@ -36,7 +36,7 @@ class LinuxReader:
         self.fd=os.open(f"/proc/{int(pid)}/mem",os.O_RDONLY)
 
     def read(self,address,size):
-        if not 0<size<=1024*1024 or address<65536:
+        if type(address) is not int or type(size) is not int or not 0<size<=1024*1024 or not 65536<=address<=0x7fffffffffff-size:
             raise ValueError("Invalid bounded read")
         result=os.pread(self.fd,size,address)
         if len(result)!=size:
@@ -56,12 +56,12 @@ class WindowsReader:
         self.api.ReadProcessMemory.argtypes=(wintypes.HANDLE,ctypes.c_void_p,ctypes.c_void_p,ctypes.c_size_t,ctypes.POINTER(ctypes.c_size_t))
         self.api.ReadProcessMemory.restype=wintypes.BOOL
         self.api.CloseHandle.argtypes=(wintypes.HANDLE,)
-        self.handle=self.api.OpenProcess(0x10,False,int(pid)) # PROCESS_VM_READ only
+        self.handle=self.api.OpenProcess(0x410,False,int(pid)) # VM_READ + QUERY_INFORMATION; no write rights
         if not self.handle:
             raise ctypes.WinError(ctypes.get_last_error())
 
     def read(self,address,size):
-        if not 0<size<=1024*1024 or address<65536:
+        if type(address) is not int or type(size) is not int or not 0<size<=1024*1024 or not 65536<=address<=0x7fffffffffff-size:
             raise ValueError("Invalid bounded read")
         buffer=ctypes.create_string_buffer(size)
         count=ctypes.c_size_t()
