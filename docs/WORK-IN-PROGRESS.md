@@ -103,14 +103,21 @@ Add the real local UI and automatic Windows-to-WSL worker selection while keepin
 native Ubuntu independent of WSL. Validate the wired updater and build new release artifacts.
 Do not enable unfinished/unverified operations by default.
 
-57 meaningful source tests currently pass locally on Windows. Revision 3456e50
+57 meaningful source tests currently pass locally on Windows. Revision 432b4e9
+passed all 57 on native Windows and Ubuntu in source CI run 49859203355. Package
+run 49859288969 built both platforms and loaded the bundled catalog in each
+frozen runtime's diagnostics. Both artifact sets were downloaded, checksummed,
+and inspected for the expected catalog/source/launchers and absence of private
+files. No release was published from that workflow dispatch.
+
+Earlier revision 3456e50
 passed 52 tests on native Windows 2022 and Ubuntu 22.04 CI, plus package builds,
 bundled executable smoke checks and Windows installer execution. Both CI artifact
 sets were downloaded and checksummed; archive contents excluded private data.
 Their actual Windows and Linux runtimes passed local updater extraction, version
 probes and activation while preserving test settings/progress. This used verified
 local artifacts, not a production-feed upgrade test. These are research builds;
-no new public release was published. New bundled-catalog checks still need CI.
+no new public release was published.
 CI is not a Wine/gameplay validation.
 Four beginner characters, beginner route, fare/advancement and native Ubuntu/Wine
 live gameplay have not yet been validated.
