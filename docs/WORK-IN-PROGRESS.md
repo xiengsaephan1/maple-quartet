@@ -63,8 +63,9 @@ Native Ubuntu gameplay and four simultaneous accounts remain unvalidated.
 
 ## Actual live evidence
 
-Available client is an existing level-43 Fighter under Ubuntu/WSL, not a configured
-beginner. No AP/SP or job changes have been made. One Apple was bought for
+Earlier shop validation used a level-43 Fighter under Ubuntu/WSL. A new Beginner
+is now logged in for the Assassin path, as described above. No AP/SP or job
+changes have been made. One Apple was bought for
 20 mesos and sold back for 2 mesos as an explicitly authorized transaction test.
 The existing controller source/runtime/publisher was not modified or restarted.
 
