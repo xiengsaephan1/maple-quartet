@@ -1,6 +1,6 @@
 # Maple Quartet
 
-**0.1.0-alpha.3 adds a runnable Go/Stop session for one Beginner on Snail Hunting
+**0.1.0-alpha.4 provides a runnable Go/Stop session for one Beginner on Snail Hunting
 Ground I (map 40).** It hunts using the reused owner engine, verifies kills/EXP,
 collects nearby loot, follows an identity-bound Assassin AP build and stops at
 the selected level, up to 10. It is not the complete island or four-account

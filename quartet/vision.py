@@ -64,6 +64,12 @@ def ocr_runtime():
     if executable is None:
         raise RuntimeError('LD monitoring requires the installed Tesseract OCR runtime')
     env=dict(os.environ,OMP_THREAD_LIMIT='1',OMP_NUM_THREADS='1')
+    # PyInstaller prepends its own OpenSSL and other libraries. External OCR
+    # must use its system/runtime libraries rather than those Python copies.
+    if getattr(__import__('sys'),'frozen',False):
+        original=env.get('LD_LIBRARY_PATH_ORIG')
+        if original:env['LD_LIBRARY_PATH']=original
+        else:env.pop('LD_LIBRARY_PATH',None)
     root=Path(executable).parent.parent
     library=root/'lib/x86_64-linux-gnu/libtesseract.so.5'
     data=root/'share/tesseract-ocr/5/tessdata'

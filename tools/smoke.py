@@ -5,7 +5,7 @@ import sys
 
 exe=Path("dist/MapleQuartet/MapleQuartet"+(".exe" if sys.platform=="win32" else ""))
 version=subprocess.check_output([str(exe),"--version"],text=True,timeout=30).strip()
-assert version=="0.1.0-alpha.3",version
+assert version=="0.1.0-alpha.4",version
 report=json.loads(subprocess.check_output([str(exe),"--diagnostics"],text=True,timeout=30))
 assert report["live_enabled"] is False
 assert "identity" in report["missing_observations"]

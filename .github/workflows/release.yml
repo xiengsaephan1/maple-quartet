@@ -27,6 +27,12 @@ jobs:
       - name: Smoke-test bundled runtime
         run: |
           python tools/smoke.py
+      - name: Linux OCR dependency and packaged external-process check
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+          dist/MapleQuartet/MapleQuartet --check-ocr
       - name: Linux launcher and package
         if: runner.os == 'Linux'
         run: |
@@ -81,4 +87,4 @@ jobs:
           cp artifacts/package-Linux/MapleQuartet-Source.zip release/
           cd release
           sha256sum MapleQuartet-* > SHA256SUMS.txt
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.3 — current-map Beginner hunting' --notes 'Go/Stop session for one Beginner on Snail Hunting Ground I (40), verified hunting/loot, identity-bound Assassin AP rule and a target-level stop (max 10). Includes a Windows-hosted Ubuntu/Wine worker option; native Linux requires no WSL. Full island route, supplies, first-job advancement and live four-account coordination remain unfinished. DEX increases require explicit experimental opt-in. See README.md and docs/VALIDATION.md for scope and live evidence.' ./*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --prerelease --title 'Maple Quartet 0.1.0-alpha.4 — Go/Stop Beginner hunting' --notes 'Go/Stop session for one Beginner on Snail Hunting Ground I (40), verified hunting/loot, identity-bound Assassin AP rule and target stop (max 10). Fixes packaged Linux OCR library isolation. Includes Windows-hosted Ubuntu/Wine worker support; native Linux requires no WSL. Full island route, supplies, first-job advancement and live four-account coordination remain unfinished. DEX increases require explicit experimental opt-in. See README.md and docs/VALIDATION.md.' ./*

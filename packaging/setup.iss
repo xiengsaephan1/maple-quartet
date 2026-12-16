@@ -1,7 +1,7 @@
 [Setup]
 AppId={{7D2D59AB-76AC-44F2-BB92-E9C3397FE4AA}
 AppName=Maple Quartet
-AppVersion=0.1.0-alpha.3
+AppVersion=0.1.0-alpha.4
 AppPublisher=Maple Quartet
 DefaultDirName={localappdata}\Programs\MapleQuartet
 DefaultGroupName=Maple Quartet
